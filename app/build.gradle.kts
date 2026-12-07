@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.backdesk"
+    namespace = "com.elbadaernu.vr.backdesk"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.backdesk"
+        applicationId = "com.elbadaernu.vr.backdesk"
         minSdk = 35
         targetSdk = 35
         versionCode = 1

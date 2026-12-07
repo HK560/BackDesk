@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.backdesk.core"
+    namespace = "com.elbadaernu.vr.backdesk.core"
     compileSdk = 35
 
     defaultConfig {
