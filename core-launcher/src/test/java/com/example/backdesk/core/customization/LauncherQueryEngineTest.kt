@@ -205,4 +205,34 @@ class LauncherQueryEngineTest {
         val result = LauncherQueryEngine.resolveAndFilter(allApps, snapshot, NavDestination.All, "")
         assertEquals(listOf(vrSideload.packageName, userStandard.packageName), result.map { it.installed.packageName })
     }
+
+    @Test
+    fun `system apps without standard launcher entry are excluded from All and System views`() {
+        val systemInternalExported = InstalledApp(
+            packageName = "com.android.systemui",
+            launchActivityName = "com.android.systemui.InternalActivity",
+            defaultLabel = "System UI",
+            appType = AppType.SYSTEM,
+            launchKind = AppLaunchKind.EXPORTED_ACTIVITY_ONLY,
+            exportedActivityCount = 1,
+            isLaunchable = true,
+            versionName = "15",
+            firstInstallTime = 10L,
+            lastUpdateTime = 10L,
+            isSelf = false,
+        )
+        val apps = allApps + systemInternalExported
+        val snapshot = LauncherStateSnapshot(
+            preferences = LauncherPreferences(showSystemAppsInAll = true),
+        )
+
+        val allResult = LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.All, "")
+        assertFalse(allResult.any { it.installed.packageName == systemInternalExported.packageName })
+
+        val systemResult = LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.System, "")
+        assertEquals(listOf(systemLaunchable.packageName), systemResult.map { it.installed.packageName })
+
+        val packagesResult = LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.AllPackages, "")
+        assertTrue(packagesResult.any { it.installed.packageName == systemInternalExported.packageName })
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.backdesk.R
@@ -33,8 +36,6 @@ import com.example.backdesk.domain.model.LauncherCategorySummary
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
-import com.pico.spatial.ui.design.IconButton
-import com.pico.spatial.ui.design.IconButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.SideNavigation
 import com.pico.spatial.ui.design.SideNavigationItem
@@ -42,6 +43,7 @@ import com.pico.spatial.ui.design.SideNavigationSection
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.menu.Menu
 import com.pico.spatial.ui.design.menu.MenuItem
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 
 /**
  * 左侧 SpatialUI SideNavigation：组织应用库、自定义多分类及高级/开发者预设视图。
@@ -256,14 +258,23 @@ private fun CategoryNavRow(
                     color = PicoTheme.colorScheme.labelSecondary,
                 )
                 Box {
-                    IconButton(
-                        onClick = { menuOpen = true },
-                        size = IconButtonDefaults.Small,
+                    // 使用紧凑无底色图标触发器，避免侧边栏中默认 IconButton 过大且视觉过重
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .spatialHoverEffect()
+                            .clickable(
+                                role = Role.Button,
+                                onClick = { menuOpen = true },
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_more),
                             contentDescription = stringResource(R.string.cd_category_actions),
-                            modifier = Modifier.size(16.dp),
+                            tint = PicoTheme.colorScheme.labelSecondary,
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                     if (menuOpen) {

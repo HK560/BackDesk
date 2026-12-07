@@ -1,7 +1,8 @@
 package com.example.backdesk.ui.launcher.components
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -22,17 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.backdesk.R
 import com.example.backdesk.core.customization.model.ResolvedAppItem
 import com.example.backdesk.core.model.IconSource
-import com.pico.spatial.ui.design.Icon
-import com.pico.spatial.ui.design.IconButton
-import com.pico.spatial.ui.design.IconButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
@@ -83,6 +77,7 @@ fun AppGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppGridTile(
     item: ResolvedAppItem,
@@ -105,7 +100,10 @@ private fun AppGridTile(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .spatialHoverEffect()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { menuExpanded = true },
+            )
             .padding(horizontal = 10.dp, vertical = 14.dp),
     ) {
         Column(
@@ -143,16 +141,6 @@ private fun AppGridTile(
         }
 
         Box(modifier = Modifier.align(Alignment.TopEnd)) {
-            IconButton(
-                onClick = { menuExpanded = true },
-                size = IconButtonDefaults.Small,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_more),
-                    contentDescription = stringResource(R.string.cd_app_more_actions, item.displayLabel),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
             AppActionMenu(
                 expanded = menuExpanded,
                 item = item,

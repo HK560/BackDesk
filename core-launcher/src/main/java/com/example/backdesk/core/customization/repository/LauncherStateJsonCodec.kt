@@ -27,15 +27,21 @@ object LauncherStateJsonCodec {
 
     fun decode(rawJson: String): LauncherStateSnapshot {
         val root = JSONObject(rawJson)
-        val schemaVersion = root.optInt("schemaVersion", 1)
+        val rawSchemaVersion = root.optInt("schemaVersion", 1)
         val categories = decodeCategories(root.optJSONArray("categories"))
         val overrides = decodeOverrides(root.optJSONArray("overrides"))
-        val preferences = decodePreferences(root.optJSONObject("preferences"))
+        val decodedPreferences = decodePreferences(root.optJSONObject("preferences"))
+        // 从 v1 迁移时默认开启“全部应用”包含系统应用，修复旧版仅显示用户应用的问题
+        val migratedPreferences = if (rawSchemaVersion < LauncherStateSnapshot.CURRENT_SCHEMA_VERSION) {
+            decodedPreferences.copy(showSystemAppsInAll = true)
+        } else {
+            decodedPreferences
+        }
         return LauncherStateSnapshot(
-            schemaVersion = schemaVersion,
+            schemaVersion = LauncherStateSnapshot.CURRENT_SCHEMA_VERSION,
             categories = categories,
             overrides = overrides,
-            preferences = preferences,
+            preferences = migratedPreferences,
         )
     }
 
@@ -171,7 +177,7 @@ object LauncherStateJsonCodec {
         return LauncherPreferences(
             layoutMode = parseEnum(obj.optString("layoutMode"), LayoutMode.GRID),
             sortOrder = parseEnum(obj.optString("sortOrder"), AppSortOrder.NAME_ASC),
-            showSystemAppsInAll = obj.optBoolean("showSystemAppsInAll", false),
+            showSystemAppsInAll = obj.optBoolean("showSystemAppsInAll", true),
             allPackagesFilter = parseEnum(obj.optString("allPackagesFilter"), AllPackagesFilter.ALL),
             includeHiddenInAllPackages = obj.optBoolean("includeHiddenInAllPackages", true),
         )

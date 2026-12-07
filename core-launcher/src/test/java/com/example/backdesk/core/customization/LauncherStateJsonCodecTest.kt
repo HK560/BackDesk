@@ -26,7 +26,7 @@ class LauncherStateJsonCodecTest {
     @Test
     fun `encode and decode preserves full snapshot round trip`() {
         val snapshot = LauncherStateSnapshot(
-            schemaVersion = 1,
+            schemaVersion = LauncherStateSnapshot.CURRENT_SCHEMA_VERSION,
             categories = listOf(
                 AppCategory("c1", "Games", 0, 100L),
                 AppCategory("c2", "Tools", 1, 200L),
@@ -79,5 +79,25 @@ class LauncherStateJsonCodecTest {
         val next = LauncherStateSnapshot(categories = listOf(AppCategory("id-1", "VR", 0, 1L)))
         storage.save(next)
         assertEquals(next, storage.load())
+    }
+
+    @Test
+    fun `v1 snapshot migrates showSystemAppsInAll to true`() {
+        val v1Json = """
+            {
+              "schemaVersion": 1,
+              "categories": [],
+              "overrides": [],
+              "preferences": {
+                "layoutMode": "GRID",
+                "sortOrder": "NAME_ASC",
+                "showSystemAppsInAll": false
+              }
+            }
+        """.trimIndent()
+
+        val restored = LauncherStateJsonCodec.decode(v1Json)
+        assertEquals(LauncherStateSnapshot.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
+        assertTrue(restored.preferences.showSystemAppsInAll)
     }
 }

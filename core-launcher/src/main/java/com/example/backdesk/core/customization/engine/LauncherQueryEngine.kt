@@ -154,17 +154,27 @@ object LauncherQueryEngine {
         return when (destination) {
             NavDestination.All -> {
                 val allowedType = preferences.showSystemAppsInAll || item.installed.appType == AppType.USER
-                allowedType && item.isEffectiveLaunchable
+                allowedType && isLauncherVisible(item)
             }
             NavDestination.User ->
-                item.installed.appType == AppType.USER && item.isEffectiveLaunchable
+                item.installed.appType == AppType.USER && isLauncherVisible(item)
             NavDestination.System ->
-                item.installed.appType == AppType.SYSTEM && item.isEffectiveLaunchable
+                item.installed.appType == AppType.SYSTEM && isLauncherVisible(item)
             NavDestination.Pinned -> item.isPinned
             NavDestination.Recent -> item.lastLaunchedAt > 0L
             is NavDestination.Category -> destination.categoryId in item.categoryIds
             NavDestination.AllPackages,
             NavDestination.Hidden -> false
+        }
+    }
+
+    private fun isLauncherVisible(item: ResolvedAppItem): Boolean {
+        if (item.hasCustomLaunchActivity) return true
+        return when (item.installed.appType) {
+            // 用户侧载应用可能只有 VR/Leanback 或仅导出 Activity，保留可见性
+            AppType.USER -> item.isEffectiveLaunchable
+            // 系统应用仅展示声明了标准桌面入口 (ACTION_MAIN + CATEGORY_LAUNCHER) 的应用，与官方应用抽屉保持一致
+            AppType.SYSTEM -> item.installed.launchKind == AppLaunchKind.STANDARD
         }
     }
 
