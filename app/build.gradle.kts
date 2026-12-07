@@ -48,6 +48,10 @@ android {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFile = rootProject.layout.projectDirectory.file("app/compose_compiler_config.conf")
+}
+
 dependencies {
     implementation(project(":core-launcher"))
     implementation(libs.androidx.core.ktx)

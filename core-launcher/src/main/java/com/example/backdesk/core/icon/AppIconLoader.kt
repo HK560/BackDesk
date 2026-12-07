@@ -8,6 +8,15 @@ import com.example.backdesk.core.model.IconSource
  */
 interface AppIconLoader {
     /**
+     * 同步查询内存缓存中的图标位图；未命中或 Preset 类型返回 null。
+     */
+    fun getCachedIconBitmap(
+        packageName: String,
+        source: IconSource,
+        targetSizePx: Int = 192,
+    ): Bitmap? = null
+
+    /**
      * 加载应用图标位图。对于 IconSource.Preset 返回 null，交由 UI 层直接绘制矢量符号。
      */
     suspend fun loadIconBitmap(

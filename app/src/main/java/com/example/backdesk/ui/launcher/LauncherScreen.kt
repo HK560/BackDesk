@@ -1,24 +1,43 @@
 package com.example.backdesk.ui.launcher
 
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.backdesk.R
+import com.example.backdesk.core.customization.model.AppCategory
+import com.example.backdesk.core.customization.model.LauncherPreferences
 import com.example.backdesk.core.customization.model.LayoutMode
+import com.example.backdesk.core.customization.model.NavCounts
 import com.example.backdesk.core.customization.model.NavDestination
+import com.example.backdesk.core.customization.model.ResolvedAppItem
 import com.example.backdesk.core.model.IconImportError
+import com.example.backdesk.core.model.IconSource
 import com.example.backdesk.core.model.LaunchResult
+import com.example.backdesk.core.model.PresetIconDefinition
 import com.example.backdesk.core.model.ServiceStartResult
+import com.example.backdesk.domain.model.LauncherCategorySummary
 import com.example.backdesk.platform.LauncherContainer
 import com.example.backdesk.ui.launcher.components.AppComponentsSheet
 import com.example.backdesk.ui.launcher.components.AppGrid
@@ -28,16 +47,25 @@ import com.example.backdesk.ui.launcher.components.CategoryEditorDialog
 import com.example.backdesk.ui.launcher.components.CustomizeAppSheet
 import com.example.backdesk.ui.launcher.components.DeleteCategoryConfirmDialog
 import com.example.backdesk.ui.launcher.components.EmptyStateView
-import com.example.backdesk.ui.launcher.components.LauncherSidebar
 import com.example.backdesk.ui.launcher.components.LauncherSettingsPage
+import com.example.backdesk.ui.launcher.components.LauncherSidebar
 import com.example.backdesk.ui.launcher.components.LauncherTopBar
 import com.example.backdesk.ui.theme.AppPopupTheme
+import com.example.backdesk.ui.theme.BackDeskMotion
 import com.example.backdesk.ui.theme.BackDeskTheme
+import com.example.backdesk.ui.theme.rememberReducedMotion
 import com.pico.spatial.ui.design.CircularProgressIndicator
 import com.pico.spatial.ui.design.VerticalDivider
 import com.pico.spatial.ui.design.windows.LocalSnackbarHostState
 import com.pico.spatial.ui.design.windows.SnackbarHost
 import com.pico.spatial.ui.design.windows.SnackbarResult
+
+private enum class ContentBodyState {
+    LOADING,
+    EMPTY,
+    GRID,
+    LIST,
+}
 
 /**
  * Spatial 应用启动器主屏幕：通过 ViewModel 收集状态并调度全套 Planar 浏览与管理弹窗。
@@ -55,10 +83,32 @@ fun LauncherScreen() {
                 onUndoHide = { pkg -> viewModel.onEvent(Event.UndoHide(pkg)) },
             )
 
-            LauncherContent(
-                state = state,
+            LauncherMainWorkspace(
+                isLoading = state.isLoading,
+                selectedDestination = state.selectedDestination,
+                searchQuery = state.searchQuery,
+                visibleApps = state.visibleApps,
+                categories = state.categories,
+                navCounts = state.navCounts,
+                preferences = state.preferences,
+                currentLanguageTag = state.currentLanguageTag,
+                isSettingsOpen = state.isSettingsOpen,
                 onEvent = viewModel::onEvent,
                 loadIconBitmap = viewModel::loadIconBitmap,
+                getCachedIconBitmap = viewModel::getCachedIconBitmap,
+            )
+
+            LauncherDialogsHost(
+                presetIcons = state.presetIcons,
+                categories = state.categories,
+                customizeAppDraft = state.customizeAppDraft,
+                assignCategoriesDraft = state.assignCategoriesDraft,
+                categoryEditorDraft = state.categoryEditorDraft,
+                deleteCategoryConfirm = state.deleteCategoryConfirm,
+                componentsDialogState = state.componentsDialogState,
+                onEvent = viewModel::onEvent,
+                loadIconBitmap = viewModel::loadIconBitmap,
+                getCachedIconBitmap = viewModel::getCachedIconBitmap,
             )
         }
     }
@@ -135,18 +185,63 @@ private fun resolveNoticeMessage(
     }
 }
 
+/**
+ * 启动器主工作区：与模态弹窗草稿状态隔离，避免编辑弹窗输入引起应用列表/网格重绘。
+ */
 @Composable
-private fun LauncherContent(
-    state: LauncherUiState,
+private fun LauncherMainWorkspace(
+    isLoading: Boolean,
+    selectedDestination: NavDestination,
+    searchQuery: String,
+    visibleApps: List<ResolvedAppItem>,
+    categories: List<LauncherCategorySummary>,
+    navCounts: NavCounts,
+    preferences: LauncherPreferences,
+    currentLanguageTag: String?,
+    isSettingsOpen: Boolean,
     onEvent: (Event) -> Unit,
-    loadIconBitmap: suspend (String, com.example.backdesk.core.model.IconSource, Int) -> android.graphics.Bitmap?,
+    loadIconBitmap: suspend (String, IconSource, Int) -> Bitmap?,
+    getCachedIconBitmap: (String, IconSource, Int) -> Bitmap?,
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
+
+    // 切换导航目的地时复位列表顶部，避免停留在前一视图的滚动偏移位置
+    LaunchedEffect(selectedDestination) {
+        if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+            gridState.scrollToItem(0)
+        }
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    val onAppClick = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.LaunchApp(item)) } }
+    val onInspectComponents = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.OpenComponentsSheet(item)) } }
+    val onTogglePin = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.TogglePinned(item.installed.packageName)) } }
+    val onAssignCategories = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.OpenAssignCategories(item)) } }
+    val onCustomize = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.OpenCustomizeApp(item)) } }
+    val onToggleHidden = remember(onEvent) {
+        { item: ResolvedAppItem ->
+            onEvent(
+                Event.SetHidden(
+                    packageName = item.installed.packageName,
+                    displayLabel = item.displayLabel,
+                    hidden = !item.isHidden,
+                )
+            )
+        }
+    }
+    val onAppInfo = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.OpenAppInfo(item.installed.packageName)) } }
+    val onUninstall = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.RequestUninstall(item.installed.packageName)) } }
+
     Row(modifier = Modifier.fillMaxSize()) {
         LauncherSidebar(
-            selectedDestination = if (state.isSettingsOpen) null else state.selectedDestination,
-            navCounts = state.navCounts,
-            categories = state.categories,
-            showAdvancedSection = state.preferences.showAdvancedSection,
+            selectedDestination = if (isSettingsOpen) null else selectedDestination,
+            navCounts = navCounts,
+            categories = categories,
+            showAdvancedSection = preferences.showAdvancedSection,
             onSelectDestination = { onEvent(Event.SelectDestination(it)) },
             onOpenHiddenApps = { onEvent(Event.SelectDestination(NavDestination.Hidden)) },
             onOpenSettings = { onEvent(Event.OpenSettings) },
@@ -157,124 +252,178 @@ private fun LauncherContent(
 
         VerticalDivider()
 
-        if (state.isSettingsOpen) {
-            LauncherSettingsPage(
-                preferences = state.preferences,
-                packageCount = state.navCounts.allPackages,
-                hiddenPackageCount = state.navCounts.hidden,
-                currentLanguageTag = state.currentLanguageTag,
-                onToggleShowSystemAppsInAll = { onEvent(Event.ToggleShowSystemInAll) },
-                onToggleShowPackageNames = { onEvent(Event.ToggleShowPackageNames) },
-                onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
-                onToggleShowAdvancedSection = { onEvent(Event.ToggleShowAdvancedSection) },
-                onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
-                onThemeModeChange = { onEvent(Event.SetThemeMode(it)) },
-                onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
-                onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
-                onBack = { onEvent(Event.DismissSettings) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                LauncherTopBar(
-                    destination = state.selectedDestination,
-                    searchQuery = state.searchQuery,
-                    preferences = state.preferences,
-                    onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
-                    onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
-                    onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
-                    onAllPackagesFilterChange = { onEvent(Event.SetAllPackagesFilter(it)) },
+        AnimatedContent(
+            targetState = isSettingsOpen,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)) togetherWith
+                        fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
+                } else if (targetState) {
+                    // 进入设置页：右侧轻幅滑入并淡入
+                    (fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
+                        slideInHorizontally(animationSpec = BackDeskMotion.springSteady()) { it / 16 }) togetherWith
+                        (fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing)) +
+                            slideOutHorizontally(
+                                tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.AccelerateEasing)
+                            ) { -it / 24 })
+                } else {
+                    // 返回应用库：左侧轻幅回位并淡入
+                    (fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
+                        slideInHorizontally(animationSpec = BackDeskMotion.springSteady()) { -it / 16 }) togetherWith
+                        (fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing)) +
+                            slideOutHorizontally(
+                                tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.AccelerateEasing)
+                            ) { it / 24 })
+                }
+            },
+            label = "workspace_pane_transition",
+        ) { settingsOpen ->
+            if (settingsOpen) {
+                LauncherSettingsPage(
+                    preferences = preferences,
+                    packageCount = navCounts.allPackages,
+                    hiddenPackageCount = navCounts.hidden,
+                    currentLanguageTag = currentLanguageTag,
+                    onToggleShowSystemAppsInAll = { onEvent(Event.ToggleShowSystemInAll) },
+                    onToggleShowPackageNames = { onEvent(Event.ToggleShowPackageNames) },
                     onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
-                    onToggleShowSystemInHome = { onEvent(Event.ToggleShowSystemInAll) },
+                    onToggleShowAdvancedSection = { onEvent(Event.ToggleShowAdvancedSection) },
+                    onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
+                    onThemeModeChange = { onEvent(Event.SetThemeMode(it)) },
+                    onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
                     onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
+                    onBack = { onEvent(Event.DismissSettings) },
+                    modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LauncherTopBar(
+                        destination = selectedDestination,
+                        searchQuery = searchQuery,
+                        preferences = preferences,
+                        onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
+                        onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
+                        onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
+                        onAllPackagesFilterChange = { onEvent(Event.SetAllPackagesFilter(it)) },
+                        onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
+                        onToggleShowSystemInHome = { onEvent(Event.ToggleShowSystemInAll) },
+                        onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize(),
-                ) {
-                    when {
-                        state.isLoading -> {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator()
+                    val bodyState = when {
+                        isLoading -> ContentBodyState.LOADING
+                        visibleApps.isEmpty() -> ContentBodyState.EMPTY
+                        preferences.layoutMode == LayoutMode.GRID -> ContentBodyState.GRID
+                        else -> ContentBodyState.LIST
+                    }
+
+                    AnimatedContent(
+                        targetState = bodyState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)) togetherWith
+                                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
+                            } else {
+                                (fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = tween(
+                                            BackDeskMotion.DURATION_SHORT_2,
+                                            easing = BackDeskMotion.DecelerateEasing,
+                                        ),
+                                    )) togetherWith
+                                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing))
                             }
-                        }
-                        state.visibleApps.isEmpty() -> {
-                            EmptyStateView(
-                                destination = state.selectedDestination,
-                                searchQuery = state.searchQuery,
-                                onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
-                            )
-                        }
-                        state.preferences.layoutMode == LayoutMode.GRID -> {
-                            AppGrid(
-                                apps = state.visibleApps,
-                                showBadgeMeta = state.selectedDestination == NavDestination.AllPackages,
-                                showPackageNames = state.preferences.showPackageNames,
-                                loadIconBitmap = loadIconBitmap,
-                                onAppClick = { onEvent(Event.LaunchApp(it)) },
-                                onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
-                                onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
-                                onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
-                                onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
-                                onToggleHidden = {
-                                    onEvent(
-                                        Event.SetHidden(
-                                            packageName = it.installed.packageName,
-                                            displayLabel = it.displayLabel,
-                                            hidden = !it.isHidden,
-                                        )
-                                    )
-                                },
-                                onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
-                                onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
-                            )
-                        }
-                        else -> {
-                            AppList(
-                                apps = state.visibleApps,
-                                showHiddenQuickUnhide = state.selectedDestination == NavDestination.Hidden,
-                                loadIconBitmap = loadIconBitmap,
-                                onAppClick = { onEvent(Event.LaunchApp(it)) },
-                                onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
-                                onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
-                                onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
-                                onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
-                                onToggleHidden = {
-                                    onEvent(
-                                        Event.SetHidden(
-                                            packageName = it.installed.packageName,
-                                            displayLabel = it.displayLabel,
-                                            hidden = !it.isHidden,
-                                        )
-                                    )
-                                },
-                                onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
-                                onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
-                            )
+                        },
+                        label = "content_body_transition",
+                    ) { target ->
+                        when (target) {
+                            ContentBodyState.LOADING -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                            ContentBodyState.EMPTY -> {
+                                EmptyStateView(
+                                    destination = selectedDestination,
+                                    searchQuery = searchQuery,
+                                    onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
+                                )
+                            }
+                            ContentBodyState.GRID -> {
+                                AppGrid(
+                                    apps = visibleApps,
+                                    showBadgeMeta = selectedDestination == NavDestination.AllPackages,
+                                    showPackageNames = preferences.showPackageNames,
+                                    loadIconBitmap = loadIconBitmap,
+                                    getCachedIconBitmap = getCachedIconBitmap,
+                                    onAppClick = onAppClick,
+                                    onInspectComponents = onInspectComponents,
+                                    onTogglePin = onTogglePin,
+                                    onAssignCategories = onAssignCategories,
+                                    onCustomize = onCustomize,
+                                    onToggleHidden = onToggleHidden,
+                                    onAppInfo = onAppInfo,
+                                    onUninstall = onUninstall,
+                                    gridState = gridState,
+                                )
+                            }
+                            ContentBodyState.LIST -> {
+                                AppList(
+                                    apps = visibleApps,
+                                    showHiddenQuickUnhide = selectedDestination == NavDestination.Hidden,
+                                    loadIconBitmap = loadIconBitmap,
+                                    getCachedIconBitmap = getCachedIconBitmap,
+                                    onAppClick = onAppClick,
+                                    onInspectComponents = onInspectComponents,
+                                    onTogglePin = onTogglePin,
+                                    onAssignCategories = onAssignCategories,
+                                    onCustomize = onCustomize,
+                                    onToggleHidden = onToggleHidden,
+                                    onAppInfo = onAppInfo,
+                                    onUninstall = onUninstall,
+                                    listState = listState,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
 
-    // 各类模态编辑与浏览器弹窗：系统材质为白色底，统一套用浅色浮层主题
+/**
+ * 各类模态编辑与浏览器弹窗宿主：系统材质为白色底，统一套用浅色浮层主题。
+ */
+@Composable
+private fun LauncherDialogsHost(
+    presetIcons: List<PresetIconDefinition>,
+    categories: List<LauncherCategorySummary>,
+    customizeAppDraft: CustomizeAppDraft?,
+    assignCategoriesDraft: AssignCategoriesDraft?,
+    categoryEditorDraft: CategoryEditorDraft?,
+    deleteCategoryConfirm: AppCategory?,
+    componentsDialogState: AppComponentsDialogState?,
+    onEvent: (Event) -> Unit,
+    loadIconBitmap: suspend (String, IconSource, Int) -> Bitmap?,
+    getCachedIconBitmap: (String, IconSource, Int) -> Bitmap?,
+) {
     AppPopupTheme {
         CustomizeAppSheet(
-            draft = state.customizeAppDraft,
-            presets = state.presetIcons,
+            draft = customizeAppDraft,
+            presets = presetIcons,
             loadIconBitmap = loadIconBitmap,
+            getCachedIconBitmap = getCachedIconBitmap,
             onNameChange = { onEvent(Event.UpdateCustomNameInput(it)) },
             onResetName = { onEvent(Event.ResetCustomNameDraft) },
             onPickImage = { onEvent(Event.PickCustomImage) },
@@ -286,8 +435,8 @@ private fun LauncherContent(
         )
 
         AssignCategoriesSheet(
-            draft = state.assignCategoriesDraft,
-            categories = state.categories,
+            draft = assignCategoriesDraft,
+            categories = categories,
             onToggleCategory = { onEvent(Event.ToggleCategoryAssignment(it)) },
             onQuickInputChange = { onEvent(Event.UpdateQuickCategoryInput(it)) },
             onQuickAddCategory = { onEvent(Event.QuickAddAndSelectCategory) },
@@ -296,20 +445,20 @@ private fun LauncherContent(
         )
 
         CategoryEditorDialog(
-            draft = state.categoryEditorDraft,
+            draft = categoryEditorDraft,
             onNameChange = { onEvent(Event.UpdateCategoryNameInput(it)) },
             onSubmit = { onEvent(Event.SubmitCategoryEditor) },
             onDismiss = { onEvent(Event.DismissCategoryEditor) },
         )
 
         DeleteCategoryConfirmDialog(
-            category = state.deleteCategoryConfirm,
+            category = deleteCategoryConfirm,
             onConfirm = { onEvent(Event.ConfirmDeleteCategory) },
             onDismiss = { onEvent(Event.DismissDeleteCategory) },
         )
 
         AppComponentsSheet(
-            state = state.componentsDialogState,
+            state = componentsDialogState,
             onSelectTab = { onEvent(Event.SelectComponentsTab(it)) },
             onSearchChange = { onEvent(Event.UpdateComponentSearch(it)) },
             onLaunchActivity = { pkg, cls -> onEvent(Event.LaunchComponentActivity(pkg, cls)) },

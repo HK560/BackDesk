@@ -43,6 +43,13 @@ interface LauncherAppRepository {
 
     suspend fun setCustomIcon(packageName: String, iconSource: IconSource?)
 
+    /** 原子更新自定义名称与图标来源，避免连续两次落盘与状态发射。 */
+    suspend fun updateAppCustomization(
+        packageName: String,
+        customLabel: String?,
+        iconSource: IconSource?,
+    )
+
     suspend fun setCustomLaunchActivity(packageName: String, activityClassName: String?)
 
     suspend fun resetAppCustomization(packageName: String)
@@ -64,6 +71,13 @@ interface LauncherAppRepository {
     suspend fun importCustomIcon(packageName: String, imageUriString: String): Result<String>
 
     suspend fun deleteCustomIcon(packageName: String)
+
+    /** 同步读取内存图标缓存（未命中返回 null），用于首帧零闪烁展示。 */
+    fun getCachedIconBitmap(
+        packageName: String,
+        source: IconSource,
+        targetSizePx: Int = 192,
+    ): Bitmap? = null
 
     suspend fun loadIconBitmap(
         packageName: String,

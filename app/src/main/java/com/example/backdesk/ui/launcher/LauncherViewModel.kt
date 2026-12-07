@@ -8,6 +8,7 @@ import com.example.backdesk.core.customization.engine.LauncherQueryEngine
 import com.example.backdesk.core.customization.model.CategoryMutationError
 import com.example.backdesk.core.customization.model.CategoryMutationException
 import com.example.backdesk.core.customization.model.LauncherStateSnapshot
+import com.example.backdesk.core.customization.model.NavCounts
 import com.example.backdesk.core.customization.model.NavDestination
 import com.example.backdesk.core.customization.model.ResolvedAppItem
 import com.example.backdesk.core.model.IconImportError
@@ -20,9 +21,13 @@ import com.example.backdesk.domain.model.LauncherCategorySummary
 import com.example.backdesk.platform.AppLocaleController
 import com.example.backdesk.platform.ImagePickOutcome
 import com.example.backdesk.platform.ImagePickerBridge
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -34,6 +39,7 @@ class LauncherViewModel(
     private val imagePickerBridge: ImagePickerBridge,
     private val localeController: AppLocaleController,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val packageChangeDebounceMs: Long = DEFAULT_PACKAGE_CHANGE_DEBOUNCE_MS,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -45,23 +51,44 @@ class LauncherViewModel(
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
 
     private var cachedInstalledApps: List<InstalledApp> = emptyList()
+    private var cachedResolvedApps: List<ResolvedAppItem> = emptyList()
+    private var cachedNavCounts: NavCounts = NavCounts()
+    private var cachedCategories: List<LauncherCategorySummary> = emptyList()
+    private var lastAppliedSnapshot: LauncherStateSnapshot? = null
 
     init {
         viewModelScope.launch {
-            repository.initialize()
-            refreshInstalledApps()
-        }
-        viewModelScope.launch {
+            coroutineScope {
+                val initDeferred = async { repository.initialize() }
+                val appsDeferred = async { repository.loadInstalledApps() }
+                initDeferred.await()
+                cachedInstalledApps = appsDeferred.await()
+            }
+            recomputeAll(repository.customizationState.value, clearLoading = true)
             repository.customizationState.collect { snapshot ->
-                recomputeUiState(snapshot)
+                if (snapshot !== lastAppliedSnapshot && snapshot != lastAppliedSnapshot) {
+                    recomputeAll(snapshot)
+                }
             }
         }
         viewModelScope.launch {
-            repository.observePackageChanges().collect {
+            @OptIn(FlowPreview::class)
+            val changes = if (packageChangeDebounceMs > 0L) {
+                repository.observePackageChanges().debounce(packageChangeDebounceMs)
+            } else {
+                repository.observePackageChanges()
+            }
+            changes.collect {
                 refreshInstalledApps()
             }
         }
     }
+
+    fun getCachedIconBitmap(
+        packageName: String,
+        source: IconSource,
+        targetSizePx: Int,
+    ): Bitmap? = repository.getCachedIconBitmap(packageName, source, targetSizePx)
 
     suspend fun loadIconBitmap(
         packageName: String,
@@ -210,16 +237,22 @@ class LauncherViewModel(
 
     private suspend fun refreshInstalledApps() {
         cachedInstalledApps = repository.loadInstalledApps()
-        _uiState.update { it.copy(isLoading = false) }
-        recomputeUiState(repository.customizationState.value)
+        recomputeAll(repository.customizationState.value, clearLoading = true)
     }
 
-    private fun recomputeUiState(snapshot: LauncherStateSnapshot) {
+    /**
+     * 当已安装列表或个性化快照变更时，一次性重算合并条目、导航计数与当前展示列表。
+     */
+    private fun recomputeAll(
+        snapshot: LauncherStateSnapshot,
+        clearLoading: Boolean = false,
+    ) {
         val currentState = _uiState.value
         val activeDest = validateDestination(currentState.selectedDestination, snapshot)
-        val counts = LauncherQueryEngine.computeCounts(cachedInstalledApps, snapshot)
-        val filtered = LauncherQueryEngine.resolveAndFilter(
-            apps = cachedInstalledApps,
+        val resolved = LauncherQueryEngine.resolveAll(cachedInstalledApps, snapshot)
+        val counts = LauncherQueryEngine.computeCountsFromResolved(resolved, snapshot)
+        val filtered = LauncherQueryEngine.filterAndSortResolved(
+            resolved = resolved,
             snapshot = snapshot,
             destination = activeDest,
             query = currentState.searchQuery,
@@ -230,6 +263,12 @@ class LauncherViewModel(
                 appCount = counts.byCategory[cat.id] ?: 0,
             )
         }
+
+        cachedResolvedApps = resolved
+        cachedNavCounts = counts
+        cachedCategories = categorySummaries
+        lastAppliedSnapshot = snapshot
+
         val updatedComponentsDialog = currentState.componentsDialogState?.let { dialog ->
             val newDefault = snapshot.overrides[dialog.packageName]?.customLaunchActivity
             dialog.copy(customDefaultActivity = newDefault)
@@ -237,12 +276,37 @@ class LauncherViewModel(
 
         _uiState.update {
             it.copy(
+                isLoading = if (clearLoading) false else it.isLoading,
                 selectedDestination = activeDest,
                 visibleApps = filtered,
                 categories = categorySummaries,
                 navCounts = counts,
                 preferences = snapshot.preferences,
                 componentsDialogState = updatedComponentsDialog,
+            )
+        }
+    }
+
+    /**
+     * 仅目的地或搜索关键字变化时复用已解析列表与计数，避免重复解析与统计开销。
+     */
+    private fun recomputeVisibleAppsOnly(snapshot: LauncherStateSnapshot) {
+        if (lastAppliedSnapshot == null || snapshot != lastAppliedSnapshot) {
+            recomputeAll(snapshot)
+            return
+        }
+        val currentState = _uiState.value
+        val activeDest = validateDestination(currentState.selectedDestination, snapshot)
+        val filtered = LauncherQueryEngine.filterAndSortResolved(
+            resolved = cachedResolvedApps,
+            snapshot = snapshot,
+            destination = activeDest,
+            query = currentState.searchQuery,
+        )
+        _uiState.update {
+            it.copy(
+                selectedDestination = activeDest,
+                visibleApps = filtered,
             )
         }
     }
@@ -267,7 +331,7 @@ class LauncherViewModel(
         val nextVisible = !_uiState.value.preferences.showAdvancedSection
         if (!nextVisible && _uiState.value.selectedDestination == NavDestination.AllPackages) {
             _uiState.update { it.copy(selectedDestination = NavDestination.All) }
-            recomputeUiState(repository.customizationState.value)
+            recomputeVisibleAppsOnly(repository.customizationState.value)
         }
         updatePrefs { it.copy(showAdvancedSection = nextVisible) }
     }
@@ -275,12 +339,12 @@ class LauncherViewModel(
     private fun selectDestination(destination: NavDestination) {
         // 从设置页返回应用库：任何导航选择都应关闭设置页，避免设置页与导航高亮状态并存
         _uiState.update { it.copy(selectedDestination = destination, isSettingsOpen = false) }
-        recomputeUiState(repository.customizationState.value)
+        recomputeVisibleAppsOnly(repository.customizationState.value)
     }
 
     private fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        recomputeUiState(repository.customizationState.value)
+        recomputeVisibleAppsOnly(repository.customizationState.value)
     }
 
     private fun updatePrefs(
@@ -465,8 +529,11 @@ class LauncherViewModel(
             } else {
                 trimmedName
             }
-            repository.setCustomLabel(draft.packageName, labelToSave)
-            repository.setCustomIcon(draft.packageName, finalIconSource)
+            repository.updateAppCustomization(
+                packageName = draft.packageName,
+                customLabel = labelToSave,
+                iconSource = finalIconSource,
+            )
             _uiState.update { it.copy(customizeAppDraft = null) }
         }
     }
@@ -534,5 +601,9 @@ class LauncherViewModel(
         _uiState.update {
             it.copy(pendingNotice = UiNotice.ServiceFeedback(serviceSimpleName, result))
         }
+    }
+
+    private companion object {
+        const val DEFAULT_PACKAGE_CHANGE_DEBOUNCE_MS = 350L
     }
 }

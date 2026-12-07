@@ -21,6 +21,7 @@ import com.example.backdesk.platform.ImagePickerBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -385,5 +386,25 @@ class LauncherViewModelTest {
 
         vm.onEvent(Event.DismissSettings)
         assertFalse(vm.uiState.value.isSettingsOpen)
+    }
+
+    @Test
+    fun `packageChangeFlow burst is debounced into a single catalog refresh`() = runTest {
+        val (vm, repo, _) = createViewModel()
+        advanceUntilIdle()
+        assertEquals(1, repo.loadInstalledAppsCount)
+
+        // 连续快速触发 4 次系统包变化事件（每次间隔 100ms，均在 350ms 防抖窗口内）
+        repeat(4) {
+            repo.packageChangeFlow.tryEmit(Unit)
+            advanceTimeBy(100)
+        }
+        // 仍在防抖窗口内，尚未触发刷新
+        assertEquals(1, repo.loadInstalledAppsCount)
+
+        advanceUntilIdle()
+        // 窗口结束后合并为单次刷新
+        assertEquals(2, repo.loadInstalledAppsCount)
+        assertFalse(vm.uiState.value.isLoading)
     }
 }

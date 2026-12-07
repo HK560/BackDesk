@@ -141,6 +141,21 @@ class DefaultCustomizationRepository(
         }
     }
 
+    override suspend fun updateAppCustomization(
+        packageName: String,
+        customLabel: String?,
+        iconSource: IconSource?,
+    ) {
+        val normalizedLabel = customLabel?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedIcon = if (iconSource == IconSource.SystemDefault) null else iconSource
+        mutateOverride(packageName) { current, _ ->
+            current.copy(
+                customLabel = normalizedLabel,
+                iconSource = normalizedIcon,
+            )
+        }
+    }
+
     override suspend fun setCustomLaunchActivity(
         packageName: String,
         activityClassName: String?,

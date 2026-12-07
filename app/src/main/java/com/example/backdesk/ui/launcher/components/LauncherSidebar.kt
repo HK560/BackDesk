@@ -2,6 +2,12 @@ package com.example.backdesk.ui.launcher.components
 
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +43,8 @@ import com.example.backdesk.core.customization.model.NavCounts
 import com.example.backdesk.core.customization.model.NavDestination
 import com.example.backdesk.domain.model.LauncherCategorySummary
 import com.example.backdesk.ui.theme.AppPopupTheme
+import com.example.backdesk.ui.theme.BackDeskMotion
+import com.example.backdesk.ui.theme.rememberReducedMotion
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
 import com.pico.spatial.ui.design.IconButtonDefaults
@@ -78,6 +86,7 @@ fun LauncherSidebar(
     onDeleteCategory: (AppCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reducedMotion = rememberReducedMotion()
     Column(
         modifier = modifier
             .width(256.dp)
@@ -219,7 +228,21 @@ fun LauncherSidebar(
                 }
             }
 
-            if (showAdvancedSection) {
+            AnimatedVisibility(
+                visible = showAdvancedSection,
+                enter = if (reducedMotion) {
+                    fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
+                } else {
+                    fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
+                        expandVertically(animationSpec = BackDeskMotion.springSteady())
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
+                } else {
+                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing)) +
+                        shrinkVertically(animationSpec = BackDeskMotion.springSteady())
+                },
+            ) {
                 SideNavigationSection(
                     title = { Text(stringResource(R.string.sidebar_section_advanced)) },
                 ) {

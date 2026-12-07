@@ -244,4 +244,119 @@ class LauncherQueryEngineTest {
         val packagesResult = LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.AllPackages, "")
         assertTrue(packagesResult.any { it.installed.packageName == systemInternalExported.packageName })
     }
+
+    @Test
+    fun `split resolveAll computeCountsFromResolved and filterAndSortResolved match legacy APIs`() {
+        val snapshot = LauncherStateSnapshot(
+            categories = listOf(AppCategory("cat-1", "Tools", 0, 1L)),
+            overrides = mapOf(
+                userStandard.packageName to AppOverride(
+                    packageName = userStandard.packageName,
+                    isPinned = true,
+                    categoryIds = setOf("cat-1"),
+                    lastLaunchedAt = 500L,
+                ),
+                vrSideload.packageName to AppOverride(
+                    packageName = vrSideload.packageName,
+                    customLabel = "Zeta VR",
+                ),
+            ),
+            preferences = LauncherPreferences(
+                sortOrder = AppSortOrder.NAME_ASC,
+                showSystemAppsInAll = true,
+            ),
+        )
+
+        val resolved = LauncherQueryEngine.resolveAll(allApps, snapshot)
+        val countsFromResolved = LauncherQueryEngine.computeCountsFromResolved(resolved, snapshot)
+        assertEquals(LauncherQueryEngine.computeCounts(allApps, snapshot), countsFromResolved)
+
+        listOf(
+            NavDestination.All to "",
+            NavDestination.All to "vr",
+            NavDestination.User to "",
+            NavDestination.System to "",
+            NavDestination.Pinned to "",
+            NavDestination.Recent to "",
+            NavDestination.Category("cat-1") to "",
+            NavDestination.AllPackages to "pico",
+        ).forEach { (dest, query) ->
+            val expected = LauncherQueryEngine.resolveAndFilter(allApps, snapshot, dest, query)
+            val actual = LauncherQueryEngine.filterAndSortResolved(resolved, snapshot, dest, query)
+            assertEquals("Mismatch for $dest / '$query'", expected, actual)
+        }
+    }
+
+    @Test
+    fun `cached filterAndSortResolved outperforms full resolveAndFilter across 400 apps x 200 queries`() {
+        val apps = (0 until 400).map { i ->
+            InstalledApp(
+                packageName = "com.example.app$i",
+                launchActivityName = "com.example.app$i.MainActivity",
+                defaultLabel = "App Number ${(400 - i).toString().padStart(3, '0')}",
+                appType = if (i % 4 == 0) AppType.SYSTEM else AppType.USER,
+                launchKind = AppLaunchKind.STANDARD,
+                exportedActivityCount = 1,
+                isLaunchable = true,
+                versionName = "1.0",
+                firstInstallTime = i.toLong(),
+                lastUpdateTime = i.toLong(),
+                isSelf = false,
+            )
+        }
+        val categories = (0 until 6).map { AppCategory("cat-$it", "Category $it", it, 1L) }
+        val overrides = (0 until 120).associate { i ->
+            "com.example.app$i" to AppOverride(
+                packageName = "com.example.app$i",
+                isPinned = i < 5,
+                categoryIds = setOf("cat-${i % 6}"),
+                lastLaunchedAt = i.toLong() * 100L,
+            )
+        }
+        val snapshot = LauncherStateSnapshot(
+            categories = categories,
+            overrides = overrides,
+            preferences = LauncherPreferences(showSystemAppsInAll = true),
+        )
+
+        val queries = listOf("", "a", "ap", "app", "app 1", "12", "com.example", "05")
+
+        // Warmup
+        repeat(10) {
+            LauncherQueryEngine.computeCounts(apps, snapshot)
+            LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.All, "app")
+        }
+
+        val legacyStartNs = System.nanoTime()
+        var legacySink = 0
+        repeat(200) { iter ->
+            val q = queries[iter % queries.size]
+            val counts = LauncherQueryEngine.computeCounts(apps, snapshot)
+            val items = LauncherQueryEngine.resolveAndFilter(apps, snapshot, NavDestination.All, q)
+            legacySink += counts.all + items.size
+        }
+        val legacyElapsedMs = (System.nanoTime() - legacyStartNs) / 1_000_000.0
+
+        val cachedStartNs = System.nanoTime()
+        val resolved = LauncherQueryEngine.resolveAll(apps, snapshot)
+        val counts = LauncherQueryEngine.computeCountsFromResolved(resolved, snapshot)
+        var cachedSink = 0
+        repeat(200) { iter ->
+            val q = queries[iter % queries.size]
+            val items = LauncherQueryEngine.filterAndSortResolved(resolved, snapshot, NavDestination.All, q)
+            cachedSink += counts.all + items.size
+        }
+        val cachedElapsedMs = (System.nanoTime() - cachedStartNs) / 1_000_000.0
+
+        assertEquals(legacySink, cachedSink)
+        println(
+            "QueryEngine Benchmark (400 apps x 200 queries): " +
+                "legacy=${"%.2f".format(legacyElapsedMs)}ms, " +
+                "cached=${"%.2f".format(cachedElapsedMs)}ms"
+        )
+        assertTrue(
+            "Expected cached path (${cachedElapsedMs}ms) to be faster than legacy (${legacyElapsedMs}ms)",
+            cachedElapsedMs < legacyElapsedMs,
+        )
+    }
 }

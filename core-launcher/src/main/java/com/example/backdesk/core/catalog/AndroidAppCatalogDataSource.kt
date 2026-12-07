@@ -16,7 +16,9 @@ import com.example.backdesk.core.model.ComponentEntry
 import com.example.backdesk.core.model.InstalledApp
 import com.example.backdesk.core.model.PackageComponents
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
@@ -34,44 +36,79 @@ class AndroidAppCatalogDataSource(
         val packages = loadAllPackagesWithActivities()
         val selfPackage = context.packageName
 
-        packages.mapNotNull { packageInfo ->
-            val appInfo = packageInfo.applicationInfo ?: return@mapNotNull null
-            val packageName = packageInfo.packageName
-            val rawActivities = packageInfo.activities.orEmpty()
-
-            val exportedActivities = rawActivities.filter { it.isDirectlyExported() }
-            val bestCandidate = candidateMap[packageName] ?: exportedActivities.firstOrNull()?.let {
-                LaunchCandidate(
-                    packageName = packageName,
-                    activityName = it.name,
-                    launchKind = AppLaunchKind.EXPORTED_ACTIVITY_ONLY,
-                )
+        if (packages.size < PARALLEL_SCAN_THRESHOLD) {
+            packages.mapNotNull { packageInfo ->
+                buildInstalledApp(packageInfo, candidateMap, selfPackage)
             }
+        } else {
+            val chunkSize = ((packages.size + SCAN_WORKER_COUNT - 1) / SCAN_WORKER_COUNT).coerceAtLeast(1)
+            coroutineScope {
+                packages.chunked(chunkSize)
+                    .map { chunk ->
+                        async(Dispatchers.IO) {
+                            chunk.mapNotNull { packageInfo ->
+                                buildInstalledApp(packageInfo, candidateMap, selfPackage)
+                            }
+                        }
+                    }
+                    .flatMap { it.await() }
+            }
+        }
+    }
 
-            val launchKind = bestCandidate?.launchKind ?: AppLaunchKind.NONE
-            val label = runCatching {
-                appInfo.loadLabel(packageManager)?.toString()?.trim()
-            }.getOrNull().orEmpty().ifEmpty { packageName }
+    private fun buildInstalledApp(
+        packageInfo: PackageInfo,
+        candidateMap: Map<String, LaunchCandidate>,
+        selfPackage: String,
+    ): InstalledApp? {
+        val appInfo = packageInfo.applicationInfo ?: return null
+        val packageName = packageInfo.packageName
+        val rawActivities = packageInfo.activities
 
-            val appType = AppCatalogMerger.resolveAppType(
-                isSystemFlag = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                isUpdatedSystemFlag = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
-            )
+        var exportedCount = 0
+        var firstExportedName: String? = null
+        if (rawActivities != null) {
+            for (activity in rawActivities) {
+                if (activity.isDirectlyExported()) {
+                    exportedCount++
+                    if (firstExportedName == null) {
+                        firstExportedName = activity.name
+                    }
+                }
+            }
+        }
 
-            InstalledApp(
+        val bestCandidate = candidateMap[packageName] ?: firstExportedName?.let {
+            LaunchCandidate(
                 packageName = packageName,
-                launchActivityName = bestCandidate?.activityName,
-                defaultLabel = label,
-                appType = appType,
-                launchKind = launchKind,
-                exportedActivityCount = exportedActivities.size,
-                isLaunchable = launchKind != AppLaunchKind.NONE,
-                versionName = packageInfo.versionName,
-                firstInstallTime = packageInfo.firstInstallTime,
-                lastUpdateTime = packageInfo.lastUpdateTime,
-                isSelf = packageName == selfPackage,
+                activityName = it,
+                launchKind = AppLaunchKind.EXPORTED_ACTIVITY_ONLY,
             )
         }
+
+        val launchKind = bestCandidate?.launchKind ?: AppLaunchKind.NONE
+        val label = runCatching {
+            appInfo.loadLabel(packageManager).toString().trim()
+        }.getOrNull().orEmpty().ifEmpty { packageName }
+
+        val appType = AppCatalogMerger.resolveAppType(
+            isSystemFlag = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+            isUpdatedSystemFlag = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+        )
+
+        return InstalledApp(
+            packageName = packageName,
+            launchActivityName = bestCandidate?.activityName,
+            defaultLabel = label,
+            appType = appType,
+            launchKind = launchKind,
+            exportedActivityCount = exportedCount,
+            isLaunchable = launchKind != AppLaunchKind.NONE,
+            versionName = packageInfo.versionName,
+            firstInstallTime = packageInfo.firstInstallTime,
+            lastUpdateTime = packageInfo.lastUpdateTime,
+            isSelf = packageName == selfPackage,
+        )
     }
 
     override suspend fun loadPackageComponents(packageName: String): PackageComponents =
@@ -190,13 +227,24 @@ class AndroidAppCatalogDataSource(
         return merged
     }
 
-    private fun loadAllPackagesWithActivities(): List<PackageInfo> {
-        // 优先批量拉取 PackageInfo；若系统 Binder 事务过大则自动回退逐包拉取
+    private suspend fun loadAllPackagesWithActivities(): List<PackageInfo> {
+        // 优先批量拉取 PackageInfo；若系统 Binder 事务过大则自动回退有限并发逐包拉取
         return runCatching {
             getInstalledPackagesCompat(PackageManager.GET_ACTIVITIES)
         }.getOrElse {
-            getInstalledApplicationsCompat().mapNotNull { appInfo ->
-                getPackageInfoCompat(appInfo.packageName, PackageManager.GET_ACTIVITIES)
+            val apps = getInstalledApplicationsCompat()
+            if (apps.isEmpty()) return emptyList()
+            val chunkSize = ((apps.size + SCAN_WORKER_COUNT - 1) / SCAN_WORKER_COUNT).coerceAtLeast(1)
+            coroutineScope {
+                apps.chunked(chunkSize)
+                    .map { chunk ->
+                        async(Dispatchers.IO) {
+                            chunk.mapNotNull { appInfo ->
+                                getPackageInfoCompat(appInfo.packageName, PackageManager.GET_ACTIVITIES)
+                            }
+                        }
+                    }
+                    .flatMap { it.await() }
             }
         }
     }
@@ -270,5 +318,7 @@ class AndroidAppCatalogDataSource(
 
     private companion object {
         const val CATEGORY_VR_OCULUS = "com.oculus.intent.category.VR"
+        const val PARALLEL_SCAN_THRESHOLD = 32
+        const val SCAN_WORKER_COUNT = 4
     }
 }

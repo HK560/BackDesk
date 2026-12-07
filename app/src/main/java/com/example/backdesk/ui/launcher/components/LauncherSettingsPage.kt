@@ -62,6 +62,12 @@ import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 /** 分组卡片圆角：组内多行共用一张卡片，仅外层保留圆角。 */
 private val SETTINGS_GROUP_RADIUS = 16.dp
 
+private val LANGUAGE_OPTIONS = listOf(
+    null to R.string.lang_system,
+    AndroidAppLocaleController.TAG_ENGLISH to R.string.lang_english,
+    AndroidAppLocaleController.TAG_CHINESE to R.string.lang_chinese,
+)
+
 /**
  * 高级设置页面：从侧边栏左下角设置按钮进入，占用右侧内容区完整高度。
  *
@@ -383,13 +389,9 @@ private fun SettingsLanguageRow(
     onLanguageSelected: (String?) -> Unit,
 ) {
     var dialogOpen by remember { mutableStateOf(false) }
-    val languages = listOf(
-        null to R.string.lang_system,
-        AndroidAppLocaleController.TAG_ENGLISH to R.string.lang_english,
-        AndroidAppLocaleController.TAG_CHINESE to R.string.lang_chinese,
-    )
-    val currentLabelRes = languages.firstOrNull { it.first == currentLanguageTag }?.second
-        ?: R.string.lang_system
+    val currentLabelRes = remember(currentLanguageTag) {
+        LANGUAGE_OPTIONS.firstOrNull { it.first == currentLanguageTag }?.second ?: R.string.lang_system
+    }
 
     SettingsChoiceRow(
         title = stringResource(R.string.menu_language),
@@ -400,7 +402,7 @@ private fun SettingsLanguageRow(
     if (dialogOpen) {
         SettingsChoiceDialog(
             title = stringResource(R.string.menu_language),
-            options = languages.map { (tag, labelRes) ->
+            options = LANGUAGE_OPTIONS.map { (tag, labelRes) ->
                 SettingsChoice(
                     label = stringResource(labelRes),
                     selected = currentLanguageTag == tag,

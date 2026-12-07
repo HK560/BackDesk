@@ -83,6 +83,15 @@ class DefaultLauncherAppRepository(
         iconLoader.evict(packageName)
     }
 
+    override suspend fun updateAppCustomization(
+        packageName: String,
+        customLabel: String?,
+        iconSource: IconSource?,
+    ) {
+        customizationRepository.updateAppCustomization(packageName, customLabel, iconSource)
+        iconLoader.evict(packageName)
+    }
+
     override suspend fun setCustomLaunchActivity(packageName: String, activityClassName: String?) {
         customizationRepository.setCustomLaunchActivity(packageName, activityClassName)
     }
@@ -140,6 +149,12 @@ class DefaultLauncherAppRepository(
         customIconStore.deleteCustomIcon(packageName)
         iconLoader.evict(packageName)
     }
+
+    override fun getCachedIconBitmap(
+        packageName: String,
+        source: IconSource,
+        targetSizePx: Int,
+    ): Bitmap? = iconLoader.getCachedIconBitmap(packageName, source, targetSizePx)
 
     override suspend fun loadIconBitmap(
         packageName: String,

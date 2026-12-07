@@ -48,6 +48,8 @@ class FakeLauncherAppRepository(
     val startedServices = mutableListOf<Pair<String, String>>()
     val deletedCustomIcons = mutableListOf<String>()
     val packageChangeFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    var loadInstalledAppsCount: Int = 0
+        private set
 
     override val customizationState: StateFlow<LauncherStateSnapshot>
         get() = customization.state
@@ -56,7 +58,10 @@ class FakeLauncherAppRepository(
         customization.initialize()
     }
 
-    override suspend fun loadInstalledApps(): List<InstalledApp> = installedApps
+    override suspend fun loadInstalledApps(): List<InstalledApp> {
+        loadInstalledAppsCount++
+        return installedApps
+    }
 
     override suspend fun loadPackageComponents(packageName: String): PackageComponents =
         componentsByPackage[packageName] ?: PackageComponents(packageName, emptyList(), emptyList())
@@ -90,6 +95,14 @@ class FakeLauncherAppRepository(
 
     override suspend fun setCustomIcon(packageName: String, iconSource: IconSource?) {
         customization.setCustomIcon(packageName, iconSource)
+    }
+
+    override suspend fun updateAppCustomization(
+        packageName: String,
+        customLabel: String?,
+        iconSource: IconSource?,
+    ) {
+        customization.updateAppCustomization(packageName, customLabel, iconSource)
     }
 
     override suspend fun setCustomLaunchActivity(packageName: String, activityClassName: String?) {
@@ -134,6 +147,12 @@ class FakeLauncherAppRepository(
     override suspend fun deleteCustomIcon(packageName: String) {
         deletedCustomIcons.add(packageName)
     }
+
+    override fun getCachedIconBitmap(
+        packageName: String,
+        source: IconSource,
+        targetSizePx: Int,
+    ): Bitmap? = null
 
     override suspend fun loadIconBitmap(
         packageName: String,

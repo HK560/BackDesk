@@ -1,5 +1,11 @@
 package com.example.backdesk.ui.launcher.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,6 +29,8 @@ import com.example.backdesk.core.catalog.AppCatalogMerger
 import com.example.backdesk.core.model.ComponentEntry
 import com.example.backdesk.ui.launcher.AppComponentsDialogState
 import com.example.backdesk.ui.launcher.ComponentsTab
+import com.example.backdesk.ui.theme.BackDeskMotion
+import com.example.backdesk.ui.theme.rememberReducedMotion
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.CircularProgressIndicator
@@ -36,6 +45,12 @@ import com.pico.spatial.ui.design.containerCornerRadius
 import com.pico.spatial.ui.design.itemContentPadding
 import com.pico.spatial.ui.design.textStyle
 import com.pico.spatial.ui.design.windows.Sheet
+
+private enum class ComponentsBodyMode {
+    LOADING,
+    ACTIVITIES,
+    SERVICES,
+}
 
 /**
  * 深层组件浏览器：按需探测并展示包内全部 Activity 与 Service，支持直接拉起与绑定默认入口。
@@ -55,8 +70,13 @@ fun AppComponentsSheet(
     val activities = state.components?.activities.orEmpty()
     val services = state.components?.services.orEmpty()
     val normalizedQuery = state.searchQuery.trim()
-    val filteredActivities = activities.filterByQuery(normalizedQuery)
-    val filteredServices = services.filterByQuery(normalizedQuery)
+    val filteredActivities = remember(activities, normalizedQuery) {
+        activities.filterByQuery(normalizedQuery)
+    }
+    val filteredServices = remember(services, normalizedQuery) {
+        services.filterByQuery(normalizedQuery)
+    }
+    val reducedMotion = rememberReducedMotion()
 
     Sheet(
         modifier = Modifier.width(620.dp),
@@ -86,28 +106,35 @@ fun AppComponentsSheet(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.customDefaultActivity != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.label_custom_default_entry,
-                            AppCatalogMerger.extractSimpleName(state.customDefaultActivity),
-                        ),
-                        style = PicoTheme.typography.labelMedium,
-                        color = PicoTheme.colorScheme.interaction,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Button(
-                        onClick = { onSetDefaultActivity(state.packageName, null) },
-                        size = ButtonDefaults.Small,
+            AnimatedVisibility(
+                visible = state.customDefaultActivity != null,
+                enter = fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)),
+                exit = fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)),
+            ) {
+                val defaultActivity = state.customDefaultActivity
+                if (defaultActivity != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(R.string.action_reset_default_entry))
+                        Text(
+                            text = stringResource(
+                                R.string.label_custom_default_entry,
+                                AppCatalogMerger.extractSimpleName(defaultActivity),
+                            ),
+                            style = PicoTheme.typography.labelMedium,
+                            color = PicoTheme.colorScheme.interaction,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Button(
+                            onClick = { onSetDefaultActivity(state.packageName, null) },
+                            size = ButtonDefaults.Small,
+                        ) {
+                            Text(stringResource(R.string.action_reset_default_entry))
+                        }
                     }
                 }
             }
@@ -153,74 +180,101 @@ fun AppComponentsSheet(
                 )
             }
 
-            if (state.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (state.activeTab == ComponentsTab.ACTIVITIES) {
-                if (filteredActivities.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.msg_no_activities),
-                        style = PicoTheme.typography.bodyMedium,
-                        color = PicoTheme.colorScheme.labelSecondary,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(filteredActivities, key = { it.className }) { entry ->
-                            val isDefault = state.customDefaultActivity == entry.className
-                            ComponentEntryRow(
-                                entry = entry,
-                                isService = false,
-                                isCustomDefault = isDefault,
-                                onPrimaryAction = {
-                                    onLaunchActivity(state.packageName, entry.className)
-                                },
-                                onSecondaryAction = {
-                                    onSetDefaultActivity(
-                                        state.packageName,
-                                        if (isDefault) null else entry.className,
-                                    )
-                                },
-                            )
+            val bodyMode = when {
+                state.isLoading -> ComponentsBodyMode.LOADING
+                state.activeTab == ComponentsTab.ACTIVITIES -> ComponentsBodyMode.ACTIVITIES
+                else -> ComponentsBodyMode.SERVICES
+            }
+            AnimatedContent(
+                targetState = bodyMode,
+                transitionSpec = {
+                    val enterDuration = if (reducedMotion) BackDeskMotion.DURATION_SHORT_1 else BackDeskMotion.DURATION_SHORT_2
+                    fadeIn(tween(enterDuration, easing = BackDeskMotion.DecelerateEasing)) togetherWith
+                        fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing))
+                },
+                label = "components_sheet_body",
+            ) { mode ->
+                when (mode) {
+                    ComponentsBodyMode.LOADING -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
                         }
                     }
-                }
-            } else {
-                if (filteredServices.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.msg_no_services),
-                        style = PicoTheme.typography.bodyMedium,
-                        color = PicoTheme.colorScheme.labelSecondary,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(filteredServices, key = { it.className }) { entry ->
-                            ComponentEntryRow(
-                                entry = entry,
-                                isService = true,
-                                isCustomDefault = false,
-                                onPrimaryAction = {
-                                    onStartService(state.packageName, entry.className, entry.simpleName)
-                                },
-                                onSecondaryAction = null,
+                    ComponentsBodyMode.ACTIVITIES -> {
+                        if (filteredActivities.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.msg_no_activities),
+                                style = PicoTheme.typography.bodyMedium,
+                                color = PicoTheme.colorScheme.labelSecondary,
+                                modifier = Modifier.padding(vertical = 24.dp),
                             )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 320.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                items(
+                                    items = filteredActivities,
+                                    key = { it.className },
+                                    contentType = { "component_activity" },
+                                ) { entry ->
+                                    val isDefault = state.customDefaultActivity == entry.className
+                                    ComponentEntryRow(
+                                        entry = entry,
+                                        isService = false,
+                                        isCustomDefault = isDefault,
+                                        onPrimaryAction = {
+                                            onLaunchActivity(state.packageName, entry.className)
+                                        },
+                                        onSecondaryAction = {
+                                            onSetDefaultActivity(
+                                                state.packageName,
+                                                if (isDefault) null else entry.className,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ComponentsBodyMode.SERVICES -> {
+                        if (filteredServices.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.msg_no_services),
+                                style = PicoTheme.typography.bodyMedium,
+                                color = PicoTheme.colorScheme.labelSecondary,
+                                modifier = Modifier.padding(vertical = 24.dp),
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 320.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                items(
+                                    items = filteredServices,
+                                    key = { it.className },
+                                    contentType = { "component_service" },
+                                ) { entry ->
+                                    ComponentEntryRow(
+                                        entry = entry,
+                                        isService = true,
+                                        isCustomDefault = false,
+                                        onPrimaryAction = {
+                                            onStartService(state.packageName, entry.className, entry.simpleName)
+                                        },
+                                        onSecondaryAction = null,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

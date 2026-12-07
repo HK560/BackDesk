@@ -52,6 +52,19 @@ import com.pico.spatial.ui.design.windows.popup.HorizontalPlacement
 /** 视图切换段的固定宽度：不约束时 SegmentControl 会撑满顶部栏剩余空间，把搜索栏挤没。 */
 private val LAYOUT_SEGMENT_WIDTH = 168.dp
 
+private val SORT_OPTIONS = listOf(
+    AppSortOrder.NAME_ASC to R.string.sort_name_asc,
+    AppSortOrder.RECENT_USED to R.string.sort_recent_used,
+    AppSortOrder.INSTALL_TIME to R.string.sort_install_time,
+)
+
+private val FILTER_OPTIONS = listOf(
+    AllPackagesFilter.ALL to R.string.filter_all_packages,
+    AllPackagesFilter.LAUNCHABLE_ONLY to R.string.filter_launchable_only,
+    AllPackagesFilter.NON_LAUNCHER_ONLY to R.string.filter_non_launcher_only,
+    AllPackagesFilter.NO_UI_ONLY to R.string.filter_no_ui_only,
+)
+
 /** 「更多」浮窗中可展开的下一级菜单；同一时间只允许展开一个。 */
 private enum class MoreSubMenu {
     SORT,
@@ -173,19 +186,12 @@ private fun MoreMenuButton(
         activeSubMenu = if (activeSubMenu == menu) null else menu
     }
 
-    val sortOptions = listOf(
-        AppSortOrder.NAME_ASC to R.string.sort_name_asc,
-        AppSortOrder.RECENT_USED to R.string.sort_recent_used,
-        AppSortOrder.INSTALL_TIME to R.string.sort_install_time,
-    )
-    val currentSortLabel = sortOptions.first { it.first == preferences.sortOrder }.second
-    val filterOptions = listOf(
-        AllPackagesFilter.ALL to R.string.filter_all_packages,
-        AllPackagesFilter.LAUNCHABLE_ONLY to R.string.filter_launchable_only,
-        AllPackagesFilter.NON_LAUNCHER_ONLY to R.string.filter_non_launcher_only,
-        AllPackagesFilter.NO_UI_ONLY to R.string.filter_no_ui_only,
-    )
-    val currentFilterLabel = filterOptions.first { it.first == preferences.allPackagesFilter }.second
+    val currentSortLabel = remember(preferences.sortOrder) {
+        SORT_OPTIONS.first { it.first == preferences.sortOrder }.second
+    }
+    val currentFilterLabel = remember(preferences.allPackagesFilter) {
+        FILTER_OPTIONS.first { it.first == preferences.allPackagesFilter }.second
+    }
 
     Box {
         IconButton(
@@ -214,7 +220,7 @@ private fun MoreMenuButton(
                         onToggle = { toggleSubMenu(MoreSubMenu.SORT) },
                         onDismissSubMenu = { activeSubMenu = null },
                     ) {
-                        sortOptions.forEach { (order, labelRes) ->
+                        SORT_OPTIONS.forEach { (order, labelRes) ->
                             CheckableMenuItem(
                                 label = stringResource(labelRes),
                                 selected = preferences.sortOrder == order,
@@ -255,7 +261,7 @@ private fun MoreMenuButton(
                             onToggle = { toggleSubMenu(MoreSubMenu.PACKAGE_FILTER) },
                             onDismissSubMenu = { activeSubMenu = null },
                         ) {
-                            filterOptions.forEach { (filter, labelRes) ->
+                            FILTER_OPTIONS.forEach { (filter, labelRes) ->
                                 CheckableMenuItem(
                                     label = stringResource(labelRes),
                                     selected = preferences.allPackagesFilter == filter,

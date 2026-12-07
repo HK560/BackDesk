@@ -15,8 +15,12 @@ import org.junit.Test
 private class InMemoryCustomizationStorage(
     var stored: LauncherStateSnapshot = LauncherStateSnapshot(),
 ) : CustomizationStorage {
+    var saveCallCount: Int = 0
+        private set
+
     override suspend fun load(): LauncherStateSnapshot = stored
     override suspend fun save(snapshot: LauncherStateSnapshot) {
+        saveCallCount++
         stored = snapshot
     }
 }
@@ -97,5 +101,24 @@ class DefaultCustomizationRepositoryTest {
         assertNull(afterReset.customLaunchActivity)
         assertTrue(afterReset.isPinned)
         assertEquals(1, afterReset.launchCount)
+    }
+
+    @Test
+    fun `updateAppCustomization persists label and icon in a single save`() = runTest {
+        val storage = InMemoryCustomizationStorage()
+        val repo = DefaultCustomizationRepository(storage = storage)
+        repo.initialize()
+        val savesBefore = storage.saveCallCount
+
+        repo.updateAppCustomization(
+            packageName = "com.example.singlewrite",
+            customLabel = "  Quick Tool  ",
+            iconSource = IconSource.Preset("preset_star"),
+        )
+
+        assertEquals(savesBefore + 1, storage.saveCallCount)
+        val saved = repo.state.value.overrides["com.example.singlewrite"]!!
+        assertEquals("Quick Tool", saved.customLabel)
+        assertEquals(IconSource.Preset("preset_star"), saved.iconSource)
     }
 }

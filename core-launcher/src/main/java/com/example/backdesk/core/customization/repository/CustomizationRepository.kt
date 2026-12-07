@@ -31,6 +31,13 @@ interface CustomizationRepository {
 
     suspend fun setCustomIcon(packageName: String, iconSource: IconSource?)
 
+    /** 原子更新自定义名称与图标来源，避免连续两次落盘与状态发射。 */
+    suspend fun updateAppCustomization(
+        packageName: String,
+        customLabel: String?,
+        iconSource: IconSource?,
+    )
+
     suspend fun setCustomLaunchActivity(packageName: String, activityClassName: String?)
 
     suspend fun resetAppCustomization(packageName: String)

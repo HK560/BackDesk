@@ -17,45 +17,62 @@ import com.example.backdesk.core.model.InstalledApp
  */
 object LauncherQueryEngine {
 
+    /** 预计算排序小写键的轻量包装，避免排序比较期间重复分配字符串。 */
+    private class SortEntry(
+        val item: ResolvedAppItem,
+        val lowerLabel: String,
+    )
+
     /**
-     * 将系统应用快照与个性化配置合成，并按导航目标、子过滤条件、搜索关键字及排序规则输出最终列表。
+     * 一次性将全部系统应用与个性化覆盖规则合成为 [ResolvedAppItem] 列表。
      */
-    fun resolveAndFilter(
+    fun resolveAll(
         apps: List<InstalledApp>,
+        snapshot: LauncherStateSnapshot,
+    ): List<ResolvedAppItem> {
+        val validCategoryIds = snapshot.categories.mapTo(HashSet(snapshot.categories.size)) { it.id }
+        return apps.map { app -> resolveItem(app, snapshot, validCategoryIds) }
+    }
+
+    /**
+     * 基于已解析的应用列表，执行目的地筛选、搜索关键字匹配与排序。
+     */
+    fun filterAndSortResolved(
+        resolved: List<ResolvedAppItem>,
         snapshot: LauncherStateSnapshot,
         destination: NavDestination,
         query: String,
     ): List<ResolvedAppItem> {
-        val validCategoryIds = snapshot.categories.map { it.id }.toSet()
         val normalizedQuery = query.trim()
+        val preferences = snapshot.preferences
+        val filtered = ArrayList<SortEntry>(resolved.size)
 
-        return apps
-            .asSequence()
-            .map { app -> resolveItem(app, snapshot, validCategoryIds) }
-            .filter { item -> matchesDestination(item, destination, snapshot.preferences) }
-            .filter { item -> matchesQuery(item, normalizedQuery) }
-            .sortedWith { a, b ->
-                compareItems(
-                    a = a,
-                    b = b,
-                    sortOrder = snapshot.preferences.sortOrder,
-                    destination = destination,
-                )
+        for (item in resolved) {
+            if (matchesDestination(item, destination, preferences) && matchesQuery(item, normalizedQuery)) {
+                filtered.add(SortEntry(item = item, lowerLabel = item.displayLabel.lowercase()))
             }
-            .toList()
+        }
+
+        if (filtered.size <= 1) {
+            return filtered.map { it.item }
+        }
+
+        val comparator = buildSortComparator(
+            sortOrder = preferences.sortOrder,
+            destination = destination,
+        )
+        filtered.sortWith(comparator)
+        return List(filtered.size) { index -> filtered[index].item }
     }
 
     /**
-     * 统计各个导航目的地的有效应用数量，用于侧边栏实时计数显示。
+     * 基于已解析的应用列表统计各导航目的地的有效应用数量，用于侧边栏实时计数显示。
      */
-    fun computeCounts(
-        apps: List<InstalledApp>,
+    fun computeCountsFromResolved(
+        resolved: List<ResolvedAppItem>,
         snapshot: LauncherStateSnapshot,
     ): NavCounts {
-        val validCategoryIds = snapshot.categories.map { it.id }.toSet()
-        val resolved = apps.map { resolveItem(it, snapshot, validCategoryIds) }
-
-        val categoryCounts = mutableMapOf<String, Int>()
+        val categoryCounts = HashMap<String, Int>(snapshot.categories.size)
         snapshot.categories.forEach { categoryCounts[it.id] = 0 }
 
         var allCount = 0
@@ -66,17 +83,18 @@ object LauncherQueryEngine {
         var allPackagesCount = 0
         var hiddenCount = 0
 
-        resolved.forEach { item ->
-            if (matchesDestination(item, NavDestination.All, snapshot.preferences)) allCount++
-            if (matchesDestination(item, NavDestination.User, snapshot.preferences)) userCount++
-            if (matchesDestination(item, NavDestination.System, snapshot.preferences)) systemCount++
-            if (matchesDestination(item, NavDestination.Pinned, snapshot.preferences)) pinnedCount++
-            if (matchesDestination(item, NavDestination.Recent, snapshot.preferences)) recentCount++
-            if (matchesDestination(item, NavDestination.AllPackages, snapshot.preferences)) allPackagesCount++
-            if (matchesDestination(item, NavDestination.Hidden, snapshot.preferences)) hiddenCount++
+        val preferences = snapshot.preferences
+        for (item in resolved) {
+            if (matchesDestination(item, NavDestination.All, preferences)) allCount++
+            if (matchesDestination(item, NavDestination.User, preferences)) userCount++
+            if (matchesDestination(item, NavDestination.System, preferences)) systemCount++
+            if (matchesDestination(item, NavDestination.Pinned, preferences)) pinnedCount++
+            if (matchesDestination(item, NavDestination.Recent, preferences)) recentCount++
+            if (matchesDestination(item, NavDestination.AllPackages, preferences)) allPackagesCount++
+            if (matchesDestination(item, NavDestination.Hidden, preferences)) hiddenCount++
 
             if (!item.isHidden) {
-                item.categoryIds.forEach { cid ->
+                for (cid in item.categoryIds) {
                     categoryCounts[cid] = (categoryCounts[cid] ?: 0) + 1
                 }
             }
@@ -92,6 +110,30 @@ object LauncherQueryEngine {
             hidden = hiddenCount,
             byCategory = categoryCounts,
         )
+    }
+
+    /**
+     * 将系统应用快照与个性化配置合成，并按导航目标、子过滤条件、搜索关键字及排序规则输出最终列表。
+     */
+    fun resolveAndFilter(
+        apps: List<InstalledApp>,
+        snapshot: LauncherStateSnapshot,
+        destination: NavDestination,
+        query: String,
+    ): List<ResolvedAppItem> {
+        val resolved = resolveAll(apps, snapshot)
+        return filterAndSortResolved(resolved, snapshot, destination, query)
+    }
+
+    /**
+     * 统计各个导航目的地的有效应用数量，用于侧边栏实时计数显示。
+     */
+    fun computeCounts(
+        apps: List<InstalledApp>,
+        snapshot: LauncherStateSnapshot,
+    ): NavCounts {
+        val resolved = resolveAll(apps, snapshot)
+        return computeCountsFromResolved(resolved, snapshot)
     }
 
     private fun resolveItem(
@@ -185,45 +227,37 @@ object LauncherQueryEngine {
             item.installed.packageName.contains(normalizedQuery, ignoreCase = true)
     }
 
-    private fun compareItems(
-        a: ResolvedAppItem,
-        b: ResolvedAppItem,
+    private fun buildSortComparator(
         sortOrder: AppSortOrder,
         destination: NavDestination,
-    ): Int {
+    ): Comparator<SortEntry> = Comparator { a, b ->
         if (destination == NavDestination.Recent) {
-            return compareValuesBy(
-                a,
-                b,
-                { -it.lastLaunchedAt },
-                { it.displayLabel.lowercase() },
-                { it.installed.packageName },
-            )
+            val launchCmp = b.item.lastLaunchedAt.compareTo(a.item.lastLaunchedAt)
+            if (launchCmp != 0) return@Comparator launchCmp
+            val labelCmp = a.lowerLabel.compareTo(b.lowerLabel)
+            if (labelCmp != 0) return@Comparator labelCmp
+            return@Comparator a.item.installed.packageName.compareTo(b.item.installed.packageName)
         }
-        if (a.isPinned != b.isPinned) {
-            return if (a.isPinned) -1 else 1
+        if (a.item.isPinned != b.item.isPinned) {
+            return@Comparator if (a.item.isPinned) -1 else 1
         }
-        return when (sortOrder) {
-            AppSortOrder.NAME_ASC -> compareValuesBy(
-                a,
-                b,
-                { it.displayLabel.lowercase() },
-                { it.installed.packageName },
-            )
-            AppSortOrder.RECENT_USED -> compareValuesBy(
-                a,
-                b,
-                { -it.lastLaunchedAt },
-                { it.displayLabel.lowercase() },
-                { it.installed.packageName },
-            )
-            AppSortOrder.INSTALL_TIME -> compareValuesBy(
-                a,
-                b,
-                { -it.installed.firstInstallTime },
-                { it.displayLabel.lowercase() },
-                { it.installed.packageName },
-            )
+        when (sortOrder) {
+            AppSortOrder.NAME_ASC -> {
+                val labelCmp = a.lowerLabel.compareTo(b.lowerLabel)
+                if (labelCmp != 0) labelCmp else a.item.installed.packageName.compareTo(b.item.installed.packageName)
+            }
+            AppSortOrder.RECENT_USED -> {
+                val launchCmp = b.item.lastLaunchedAt.compareTo(a.item.lastLaunchedAt)
+                if (launchCmp != 0) return@Comparator launchCmp
+                val labelCmp = a.lowerLabel.compareTo(b.lowerLabel)
+                if (labelCmp != 0) labelCmp else a.item.installed.packageName.compareTo(b.item.installed.packageName)
+            }
+            AppSortOrder.INSTALL_TIME -> {
+                val installCmp = b.item.installed.firstInstallTime.compareTo(a.item.installed.firstInstallTime)
+                if (installCmp != 0) return@Comparator installCmp
+                val labelCmp = a.lowerLabel.compareTo(b.lowerLabel)
+                if (labelCmp != 0) labelCmp else a.item.installed.packageName.compareTo(b.item.installed.packageName)
+            }
         }
     }
 }
