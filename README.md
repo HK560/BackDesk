@@ -1,0 +1,51 @@
+# BackDesk
+
+A spatial planar app launcher and package management utility built for **PICO OS 6** using the **PICO Spatial SDK**.
+
+## Features
+
+- **App Library & Filtering**: Browse User Apps, System Apps, Pinned Apps, Recent Launches, and Hidden Apps (accessible via a five-tap title gesture), plus an Advanced **All Packages** view for non-launcher and no-UI packages.
+- **Search, Sort & Layouts**: Real-time search by app name or package ID, Grid and List views, sorting (Name, Recently Used, Install Date), and package-type filtering.
+- **Custom Categories**: Create, rename, and delete custom categories, and assign apps to multiple categories.
+- **App Customization**: Override display names and customize app icons using local images or built-in preset icons.
+- **Package Components Inspector**: Inspect declared `Activities` and `Services` for any installed package, launch exported/VR entries directly, start services, or set a custom default launch entry.
+- **Appearance & Localization**: Supports Auto/Light/Dark themes and System/English/Simplified Chinese (`en` / `zh`) languages.
+
+## Project Structure
+
+- **Application ID**: `com.elbadaernu.vr.backdesk`
+- **`:app`**: SpatialUI presentation layer, `WindowContainer` configuration (`BackDeskMainWindow`), ViewModel, and Android platform bridges.
+- **`:core-launcher`**: Pure launcher domain models, package catalog scanning, launch/service controller, customization JSON persistence, icon loader/store, and query engine.
+
+## Requirements
+
+- **JDK**: 11 or newer
+- **Android SDK**: Compile / Target SDK 35 (`minSdk` 35 for `:app`, 29 for `:core-launcher`)
+- **Build Toolchain**: Android Gradle Plugin `8.11.0`, Kotlin `2.0.0`, PICO Spatial SDK BOM `6.3.4`
+- **Maven Repositories**: Google, Maven Central, and Volcengine Maven (`https://artifact.bytedance.com/repository/Volcengine/`, preconfigured in `settings.gradle.kts`)
+
+## Build & Test
+
+Run unit tests across all modules:
+
+```bash
+./gradlew test
+```
+
+Build the debug APK (includes `arm64-v8a` and `x86_64` ABIs for real devices and PICO emulator):
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+Build the release APK (`arm64-v8a`):
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+On Windows PowerShell, use `.\gradlew.bat` in place of `./gradlew`.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

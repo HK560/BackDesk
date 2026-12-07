@@ -1,15 +1,36 @@
+# Build & cache artifacts
 *.iml
-.gradle
+.gradle/
+/build/
+/.kotlin/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+
+# IDE & OS files
+/.idea/
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+Thumbs.db
+
+# Signing & secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Local AI plugins, skills & working docs
+/.agents/
+/.opencode/
+/.pico-env.json
+/AGENTS.md
+/GEMINI.md
+/PICO-SPATIAL-AGENTIC-TOOLS.AGENTS.md
+/skills-lock.json
+/CAPABILITY-MAP.md
+/SPEC-*.md
+/tasks/
