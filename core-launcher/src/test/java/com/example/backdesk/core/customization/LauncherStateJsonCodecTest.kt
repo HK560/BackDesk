@@ -1,0 +1,83 @@
+package com.example.backdesk.core.customization
+
+import com.example.backdesk.core.customization.model.AllPackagesFilter
+import com.example.backdesk.core.customization.model.AppCategory
+import com.example.backdesk.core.customization.model.AppOverride
+import com.example.backdesk.core.customization.model.AppSortOrder
+import com.example.backdesk.core.customization.model.LauncherPreferences
+import com.example.backdesk.core.customization.model.LauncherStateSnapshot
+import com.example.backdesk.core.customization.model.LayoutMode
+import com.example.backdesk.core.customization.repository.FileCustomizationStorage
+import com.example.backdesk.core.customization.repository.LauncherStateJsonCodec
+import com.example.backdesk.core.model.IconSource
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class LauncherStateJsonCodecTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `encode and decode preserves full snapshot round trip`() {
+        val snapshot = LauncherStateSnapshot(
+            schemaVersion = 1,
+            categories = listOf(
+                AppCategory("c1", "Games", 0, 100L),
+                AppCategory("c2", "Tools", 1, 200L),
+            ),
+            overrides = mapOf(
+                "com.example.a" to AppOverride(
+                    packageName = "com.example.a",
+                    customLabel = "Custom A",
+                    iconSource = IconSource.CustomFile("/data/user/0/app/files/custom_icons/a.png"),
+                    customLaunchActivity = "com.example.a.AltActivity",
+                    isPinned = true,
+                    isHidden = false,
+                    categoryIds = setOf("c1", "c2"),
+                    lastLaunchedAt = 5000L,
+                    launchCount = 4,
+                ),
+                "com.example.b" to AppOverride(
+                    packageName = "com.example.b",
+                    iconSource = IconSource.Preset("preset_terminal"),
+                    isHidden = true,
+                ),
+            ),
+            preferences = LauncherPreferences(
+                layoutMode = LayoutMode.LIST,
+                sortOrder = AppSortOrder.INSTALL_TIME,
+                showSystemAppsInAll = true,
+                allPackagesFilter = AllPackagesFilter.NON_LAUNCHER_ONLY,
+                includeHiddenInAllPackages = false,
+            ),
+        )
+
+        val json = LauncherStateJsonCodec.encode(snapshot)
+        val restored = LauncherStateJsonCodec.decode(json)
+
+        assertEquals(snapshot, restored)
+    }
+
+    @Test
+    fun `file storage recovers safely from corrupted json`() = runTest {
+        val dir = tempFolder.newFolder("storage")
+        val target = File(dir, FileCustomizationStorage.DEFAULT_FILE_NAME)
+        target.writeText("{not-valid-json!!!")
+
+        val storage = FileCustomizationStorage(target)
+        val loaded = storage.load()
+
+        assertEquals(LauncherStateSnapshot(), loaded)
+        assertTrue(File(dir, "${FileCustomizationStorage.DEFAULT_FILE_NAME}.corrupt").exists())
+
+        val next = LauncherStateSnapshot(categories = listOf(AppCategory("id-1", "VR", 0, 1L)))
+        storage.save(next)
+        assertEquals(next, storage.load())
+    }
+}
