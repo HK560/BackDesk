@@ -7,6 +7,8 @@ data class LauncherPreferences(
     val showSystemAppsInAll: Boolean = true,
     val allPackagesFilter: AllPackagesFilter = AllPackagesFilter.ALL,
     val includeHiddenInAllPackages: Boolean = true,
+    // 默认隐藏包名：普通使用场景下应用名称已足够，仅开发者排查时按需开启
+    val showPackageNames: Boolean = false,
 )
 
 data class LauncherStateSnapshot(

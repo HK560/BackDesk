@@ -38,6 +38,7 @@ import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 fun AppGrid(
     apps: List<ResolvedAppItem>,
     showBadgeMeta: Boolean,
+    showPackageNames: Boolean,
     loadIconBitmap: suspend (packageName: String, source: IconSource, targetSizePx: Int) -> Bitmap?,
     onAppClick: (ResolvedAppItem) -> Unit,
     onInspectComponents: (ResolvedAppItem) -> Unit,
@@ -63,6 +64,7 @@ fun AppGrid(
             AppGridTile(
                 item = item,
                 showBadgeMeta = showBadgeMeta,
+                showPackageNames = showPackageNames,
                 loadIconBitmap = loadIconBitmap,
                 onClick = { onAppClick(item) },
                 onInspectComponents = { onInspectComponents(item) },
@@ -82,6 +84,7 @@ fun AppGrid(
 private fun AppGridTile(
     item: ResolvedAppItem,
     showBadgeMeta: Boolean,
+    showPackageNames: Boolean,
     loadIconBitmap: suspend (packageName: String, source: IconSource, targetSizePx: Int) -> Bitmap?,
     onClick: () -> Unit,
     onInspectComponents: () -> Unit,
@@ -93,7 +96,7 @@ private fun AppGridTile(
     onUninstall: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val badgeSummary = resolveAppBadgeSummary(item = item, showPackageNameHint = false)
+    val badgeSummary = resolveAppBadgeSummary(item = item, showPackageNameHint = showPackageNames)
 
     Box(
         modifier = Modifier
@@ -128,7 +131,7 @@ private fun AppGridTile(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
-            if ((showBadgeMeta || item.isPinned || !item.isEffectiveLaunchable) && badgeSummary.isNotEmpty()) {
+            if ((showBadgeMeta || showPackageNames || item.isPinned || !item.isEffectiveLaunchable) && badgeSummary.isNotEmpty()) {
                 Text(
                     text = badgeSummary,
                     style = PicoTheme.typography.bodyTiny,

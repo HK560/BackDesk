@@ -170,6 +170,7 @@ object LauncherStateJsonCodec {
             put("showSystemAppsInAll", prefs.showSystemAppsInAll)
             put("allPackagesFilter", prefs.allPackagesFilter.name)
             put("includeHiddenInAllPackages", prefs.includeHiddenInAllPackages)
+            put("showPackageNames", prefs.showPackageNames)
         }
 
     private fun decodePreferences(obj: JSONObject?): LauncherPreferences {
@@ -180,6 +181,7 @@ object LauncherStateJsonCodec {
             showSystemAppsInAll = obj.optBoolean("showSystemAppsInAll", true),
             allPackagesFilter = parseEnum(obj.optString("allPackagesFilter"), AllPackagesFilter.ALL),
             includeHiddenInAllPackages = obj.optBoolean("includeHiddenInAllPackages", true),
+            showPackageNames = obj.optBoolean("showPackageNames", false),
         )
     }
 

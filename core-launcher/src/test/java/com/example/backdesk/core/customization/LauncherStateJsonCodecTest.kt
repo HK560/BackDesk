@@ -55,6 +55,7 @@ class LauncherStateJsonCodecTest {
                 showSystemAppsInAll = true,
                 allPackagesFilter = AllPackagesFilter.NON_LAUNCHER_ONLY,
                 includeHiddenInAllPackages = false,
+                showPackageNames = true,
             ),
         )
 

@@ -85,6 +85,7 @@ data class LauncherUiState(
     val categoryEditorDraft: CategoryEditorDraft? = null,
     val deleteCategoryConfirm: AppCategory? = null,
     val componentsDialogState: AppComponentsDialogState? = null,
+    val isSettingsOpen: Boolean = false,
     val pendingNotice: UiNotice? = null,
 )
 
@@ -99,6 +100,9 @@ sealed interface Event {
     data object ToggleShowSystemInAll : Event
     data class SetAllPackagesFilter(val filter: AllPackagesFilter) : Event
     data object ToggleIncludeHiddenInAllPackages : Event
+    data object ToggleShowPackageNames : Event
+    data object OpenSettings : Event
+    data object DismissSettings : Event
     data object RefreshCatalog : Event
     data class SetLanguage(val languageTag: String?) : Event
 

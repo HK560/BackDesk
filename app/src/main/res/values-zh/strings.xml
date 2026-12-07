@@ -42,6 +42,24 @@
     <string name="lang_english">English</string>
     <string name="lang_chinese">简体中文</string>
 
+    <!-- 高级设置页面 -->
+    <string name="cd_open_settings">打开设置</string>
+    <string name="settings_page_title">高级设置</string>
+    <string name="settings_page_subtitle">启动器的进阶选项</string>
+    <string name="action_back">返回</string>
+    <string name="settings_section_library">应用库</string>
+    <string name="settings_section_view">视图与排序</string>
+    <string name="settings_section_developer">开发者</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_show_system_apps_hint">在「全部应用」中把系统应用与用户应用一起展示。</string>
+    <string name="settings_show_package_names">显示应用包名</string>
+    <string name="settings_show_package_names_hint">在网格卡片上附加包名；列表视图始终显示包名。</string>
+    <string name="settings_layout_mode">布局方式</string>
+    <string name="settings_include_hidden_hint">在「全部安装包」中保留已隐藏的包。</string>
+    <string name="settings_catalog_stats_title">应用目录</string>
+    <string name="settings_catalog_stats">%1$d 个包 · %2$d 已隐藏</string>
+    <string name="settings_version">版本</string>
+
     <!-- 应用徽标与状态标签 -->
     <string name="tag_system">系统</string>
     <string name="tag_vr_entry">VR / 隐藏入口</string>

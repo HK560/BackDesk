@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +39,8 @@ import com.example.backdesk.domain.model.LauncherCategorySummary
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.IconButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.SideNavigation
 import com.pico.spatial.ui.design.SideNavigationItem
@@ -58,152 +61,196 @@ private const val HIDDEN_SECTION_TAP_MAX_GAP_MILLIS = 1_500L
  *
  * 「已隐藏应用」不再作为常驻导航项展示，改为连续点击标题 [HIDDEN_SECTION_TAP_COUNT] 次进入，
  * 由 [onOpenHiddenApps] 承接跳转，避免普通用户误入隐藏区。
+ * 底部固定一个设置图标按钮，进入高级设置列表。
+ *
+ * @param selectedDestination 当前导航项；为 null 表示右侧正在展示设置页，此时不高亮任何导航项。
  */
 @Composable
 fun LauncherSidebar(
-    selectedDestination: NavDestination,
+    selectedDestination: NavDestination?,
     navCounts: NavCounts,
     categories: List<LauncherCategorySummary>,
     onSelectDestination: (NavDestination) -> Unit,
     onOpenHiddenApps: () -> Unit,
+    onOpenSettings: () -> Unit,
     onCreateCategory: () -> Unit,
     onRenameCategory: (AppCategory) -> Unit,
     onDeleteCategory: (AppCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SideNavigation(
+    Column(
         modifier = modifier
             .width(256.dp)
             .fillMaxHeight(),
-        header = {
-            // 隐藏入口手势状态需要跨重组保留，放在 header 内部 remember 即可（侧边栏切换视图时不会重建）
-            val hiddenEntryTapDetector = remember {
-                RepeatedTapDetector(
-                    requiredTaps = HIDDEN_SECTION_TAP_COUNT,
-                    maxGapMillis = HIDDEN_SECTION_TAP_MAX_GAP_MILLIS,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(80.dp)
-                    // 整个左上角标题区都可命中：VR 射线点击对纯文字区域容错较低，扩大范围可减少误失
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        // 使用 null indication：隐藏手势不应出现涟漪或按压缩放之类「可点击」暗示
-                        indication = null,
-                        onClick = {
-                            if (hiddenEntryTapDetector.onTap(SystemClock.uptimeMillis())) {
-                                onOpenHiddenApps()
-                            }
-                        },
-                    )
-                    .padding(start = 8.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = stringResource(R.string.app_subtitle),
-                        style = PicoTheme.typography.labelMedium,
-                        color = PicoTheme.colorScheme.labelSecondary,
-                        maxLines = 1,
-                    )
-                }
-            }
-        },
     ) {
-        SideNavigationSection(
-            title = { Text(stringResource(R.string.sidebar_section_library)) },
-            contentPadding = PaddingValues(top = 0.dp),
-            titlePadding = PaddingValues(start = 16.dp, top = 0.dp, end = 8.dp, bottom = 10.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_all_apps),
-                    iconRes = R.drawable.ic_apps,
-                    count = navCounts.all,
-                    selected = selectedDestination == NavDestination.All,
-                    onClick = { onSelectDestination(NavDestination.All) },
-                )
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_user_apps),
-                    iconRes = R.drawable.ic_user_app,
-                    count = navCounts.user,
-                    selected = selectedDestination == NavDestination.User,
-                    onClick = { onSelectDestination(NavDestination.User) },
-                )
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_system_apps),
-                    iconRes = R.drawable.ic_system_app,
-                    count = navCounts.system,
-                    selected = selectedDestination == NavDestination.System,
-                    onClick = { onSelectDestination(NavDestination.System) },
-                )
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_pinned),
-                    iconRes = R.drawable.ic_pin,
-                    count = navCounts.pinned,
-                    selected = selectedDestination == NavDestination.Pinned,
-                    onClick = { onSelectDestination(NavDestination.Pinned) },
-                )
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_recent),
-                    iconRes = R.drawable.ic_history,
-                    count = navCounts.recent,
-                    selected = selectedDestination == NavDestination.Recent,
-                    onClick = { onSelectDestination(NavDestination.Recent) },
-                )
-            }
-        }
-
-        SideNavigationSection(
-            title = { Text(stringResource(R.string.sidebar_section_categories)) },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                categories.forEach { summary ->
-                    CategoryNavRow(
-                        summary = summary,
-                        selected = selectedDestination == NavDestination.Category(summary.category.id),
-                        onSelect = { onSelectDestination(NavDestination.Category(summary.category.id)) },
-                        onRename = { onRenameCategory(summary.category) },
-                        onDelete = { onDeleteCategory(summary.category) },
+        SideNavigation(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            header = {
+                // 隐藏入口手势状态需要跨重组保留，放在 header 内部 remember 即可（侧边栏切换视图时不会重建）
+                val hiddenEntryTapDetector = remember {
+                    RepeatedTapDetector(
+                        requiredTaps = HIDDEN_SECTION_TAP_COUNT,
+                        maxGapMillis = HIDDEN_SECTION_TAP_MAX_GAP_MILLIS,
                     )
                 }
-                Button(
-                    onClick = onCreateCategory,
-                    size = ButtonDefaults.Small,
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_plus),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .height(80.dp)
+                        // 整个左上角标题区都可命中：VR 射线点击对纯文字区域容错较低，扩大范围可减少误失
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            // 使用 null indication：隐藏手势不应出现涟漪或按压缩放之类「可点击」暗示
+                            indication = null,
+                            onClick = {
+                                if (hiddenEntryTapDetector.onTap(SystemClock.uptimeMillis())) {
+                                    onOpenHiddenApps()
+                                }
+                            },
+                        )
+                        .padding(start = 8.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(stringResource(R.string.action_new_category), maxLines = 1)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = stringResource(R.string.app_subtitle),
+                            style = PicoTheme.typography.labelMedium,
+                            color = PicoTheme.colorScheme.labelSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            },
+        ) {
+            SideNavigationSection(
+                title = { Text(stringResource(R.string.sidebar_section_library)) },
+                contentPadding = PaddingValues(top = 0.dp),
+                titlePadding = PaddingValues(start = 16.dp, top = 0.dp, end = 8.dp, bottom = 10.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_all_apps),
+                        iconRes = R.drawable.ic_apps,
+                        count = navCounts.all,
+                        selected = selectedDestination == NavDestination.All,
+                        onClick = { onSelectDestination(NavDestination.All) },
+                    )
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_user_apps),
+                        iconRes = R.drawable.ic_user_app,
+                        count = navCounts.user,
+                        selected = selectedDestination == NavDestination.User,
+                        onClick = { onSelectDestination(NavDestination.User) },
+                    )
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_system_apps),
+                        iconRes = R.drawable.ic_system_app,
+                        count = navCounts.system,
+                        selected = selectedDestination == NavDestination.System,
+                        onClick = { onSelectDestination(NavDestination.System) },
+                    )
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_pinned),
+                        iconRes = R.drawable.ic_pin,
+                        count = navCounts.pinned,
+                        selected = selectedDestination == NavDestination.Pinned,
+                        onClick = { onSelectDestination(NavDestination.Pinned) },
+                    )
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_recent),
+                        iconRes = R.drawable.ic_history,
+                        count = navCounts.recent,
+                        selected = selectedDestination == NavDestination.Recent,
+                        onClick = { onSelectDestination(NavDestination.Recent) },
+                    )
+                }
+            }
+
+            SideNavigationSection(
+                title = { Text(stringResource(R.string.sidebar_section_categories)) },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    categories.forEach { summary ->
+                        CategoryNavRow(
+                            summary = summary,
+                            selected = selectedDestination == NavDestination.Category(summary.category.id),
+                            onSelect = { onSelectDestination(NavDestination.Category(summary.category.id)) },
+                            onRename = { onRenameCategory(summary.category) },
+                            onDelete = { onDeleteCategory(summary.category) },
+                        )
+                    }
+                    Button(
+                        onClick = onCreateCategory,
+                        size = ButtonDefaults.Small,
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plus),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    ) {
+                        Text(stringResource(R.string.action_new_category), maxLines = 1)
+                    }
+                }
+            }
+
+            SideNavigationSection(
+                title = { Text(stringResource(R.string.sidebar_section_advanced)) },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SidebarNavRow(
+                        label = stringResource(R.string.nav_all_packages),
+                        iconRes = R.drawable.ic_packages,
+                        count = navCounts.allPackages,
+                        selected = selectedDestination == NavDestination.AllPackages,
+                        onClick = { onSelectDestination(NavDestination.AllPackages) },
+                    )
                 }
             }
         }
 
-        SideNavigationSection(
-            title = { Text(stringResource(R.string.sidebar_section_advanced)) },
+        SidebarSettingsButton(onOpenSettings = onOpenSettings)
+    }
+}
+
+/**
+ * 左下角设置入口：无底色的小图标按钮，仅保留齿轮本身，避免在侧栏形成抢眼的灰色按钮。
+ *
+ * Small 尺寸按钮宽 46dp，起始内边距 24dp 可让图标中线与导航图标列（48dp）大致对齐。
+ */
+@Composable
+private fun SidebarSettingsButton(onOpenSettings: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onOpenSettings,
+            size = IconButtonDefaults.Small,
+            // 透明容器 + 次级文字色：设置是辅助入口，不应使用主按钮的填充底色
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = PicoTheme.colorScheme.labelSecondary,
+            ),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_all_packages),
-                    iconRes = R.drawable.ic_packages,
-                    count = navCounts.allPackages,
-                    selected = selectedDestination == NavDestination.AllPackages,
-                    onClick = { onSelectDestination(NavDestination.AllPackages) },
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.cd_open_settings),
+                tint = PicoTheme.colorScheme.labelSecondary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

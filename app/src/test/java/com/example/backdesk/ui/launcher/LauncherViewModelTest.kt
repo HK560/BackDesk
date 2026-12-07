@@ -332,4 +332,33 @@ class LauncherViewModelTest {
         advanceUntilIdle()
         assertEquals(LayoutMode.LIST, vm.uiState.value.preferences.layoutMode)
     }
+
+    @Test
+    fun `settings sheet opens and toggles package name preference`() = runTest {
+        val vm = LauncherViewModel(
+            repository = FakeLauncherAppRepository(initialApps = listOf(appBrowser)),
+            imagePickerBridge = FakeImagePickerBridge(),
+            localeController = FakeLocaleController(),
+        )
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSettingsOpen)
+        assertFalse(vm.uiState.value.preferences.showPackageNames)
+
+        vm.onEvent(Event.OpenSettings)
+        assertTrue(vm.uiState.value.isSettingsOpen)
+
+        vm.onEvent(Event.ToggleShowPackageNames)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.preferences.showPackageNames)
+
+        // 任意侧栏导航选择都应关闭设置页并切换到对应视图
+        vm.onEvent(Event.SelectDestination(NavDestination.User))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isSettingsOpen)
+        assertEquals(NavDestination.User, vm.uiState.value.selectedDestination)
+
+        vm.onEvent(Event.DismissSettings)
+        assertFalse(vm.uiState.value.isSettingsOpen)
+    }
 }

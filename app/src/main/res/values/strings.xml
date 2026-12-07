@@ -42,6 +42,24 @@
     <string name="lang_english">English</string>
     <string name="lang_chinese">简体中文</string>
 
+    <!-- 高级设置页面 -->
+    <string name="cd_open_settings">Open settings</string>
+    <string name="settings_page_title">Settings</string>
+    <string name="settings_page_subtitle">Advanced options for this launcher</string>
+    <string name="action_back">Back</string>
+    <string name="settings_section_library">App Library</string>
+    <string name="settings_section_view">View</string>
+    <string name="settings_section_developer">Developer</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_show_system_apps_hint">Show system apps together with user apps in All Apps.</string>
+    <string name="settings_show_package_names">Show package names</string>
+    <string name="settings_show_package_names_hint">Append package IDs to grid badges. List view always shows them.</string>
+    <string name="settings_layout_mode">Layout</string>
+    <string name="settings_include_hidden_hint">Keep hidden packages listed in All Packages.</string>
+    <string name="settings_catalog_stats_title">Catalog</string>
+    <string name="settings_catalog_stats">%1$d packages · %2$d hidden</string>
+    <string name="settings_version">Version</string>
+
     <!-- 应用徽标与状态标签 -->
     <string name="tag_system">System</string>
     <string name="tag_vr_entry">VR / Alt Entry</string>

@@ -80,6 +80,9 @@ class LauncherViewModel(
             Event.ToggleIncludeHiddenInAllPackages -> updatePrefs {
                 it.copy(includeHiddenInAllPackages = !it.includeHiddenInAllPackages)
             }
+            Event.ToggleShowPackageNames -> updatePrefs { it.copy(showPackageNames = !it.showPackageNames) }
+            Event.OpenSettings -> _uiState.update { it.copy(isSettingsOpen = true) }
+            Event.DismissSettings -> _uiState.update { it.copy(isSettingsOpen = false) }
             Event.RefreshCatalog -> viewModelScope.launch { refreshInstalledApps() }
             is Event.SetLanguage -> applyLanguage(event.languageTag)
 
@@ -255,7 +258,8 @@ class LauncherViewModel(
     }
 
     private fun selectDestination(destination: NavDestination) {
-        _uiState.update { it.copy(selectedDestination = destination) }
+        // 从设置页返回应用库：任何导航选择都应关闭设置页，避免设置页与导航高亮状态并存
+        _uiState.update { it.copy(selectedDestination = destination, isSettingsOpen = false) }
         recomputeUiState(repository.customizationState.value)
     }
 

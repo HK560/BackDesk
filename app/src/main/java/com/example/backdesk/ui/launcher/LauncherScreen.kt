@@ -29,6 +29,7 @@ import com.example.backdesk.ui.launcher.components.CustomizeAppSheet
 import com.example.backdesk.ui.launcher.components.DeleteCategoryConfirmDialog
 import com.example.backdesk.ui.launcher.components.EmptyStateView
 import com.example.backdesk.ui.launcher.components.LauncherSidebar
+import com.example.backdesk.ui.launcher.components.LauncherSettingsPage
 import com.example.backdesk.ui.launcher.components.LauncherTopBar
 import com.pico.spatial.ui.design.CircularProgressIndicator
 import com.pico.spatial.ui.design.VerticalDivider
@@ -138,11 +139,12 @@ private fun LauncherContent(
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         LauncherSidebar(
-            selectedDestination = state.selectedDestination,
+            selectedDestination = if (state.isSettingsOpen) null else state.selectedDestination,
             navCounts = state.navCounts,
             categories = state.categories,
             onSelectDestination = { onEvent(Event.SelectDestination(it)) },
             onOpenHiddenApps = { onEvent(Event.SelectDestination(NavDestination.Hidden)) },
+            onOpenSettings = { onEvent(Event.OpenSettings) },
             onCreateCategory = { onEvent(Event.OpenCreateCategory) },
             onRenameCategory = { onEvent(Event.OpenRenameCategory(it)) },
             onDeleteCategory = { onEvent(Event.RequestDeleteCategory(it)) },
@@ -150,94 +152,113 @@ private fun LauncherContent(
 
         VerticalDivider()
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-        ) {
-            LauncherTopBar(
-                destination = state.selectedDestination,
-                categories = state.categories,
-                itemCount = state.visibleApps.size,
-                searchQuery = state.searchQuery,
+        if (state.isSettingsOpen) {
+            LauncherSettingsPage(
                 preferences = state.preferences,
-                currentLanguageTag = state.currentLanguageTag,
-                onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
+                packageCount = state.navCounts.allPackages,
+                hiddenPackageCount = state.navCounts.hidden,
+                onToggleShowSystemAppsInAll = { onEvent(Event.ToggleShowSystemInAll) },
+                onToggleShowPackageNames = { onEvent(Event.ToggleShowPackageNames) },
+                onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
                 onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
                 onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
-                onAllPackagesFilterChange = { onEvent(Event.SetAllPackagesFilter(it)) },
-                onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
-                onToggleShowSystemInHome = { onEvent(Event.ToggleShowSystemInAll) },
                 onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
-                onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
-            )
-
-            Box(
+                onBack = { onEvent(Event.DismissSettings) },
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxSize(),
+                    .fillMaxHeight(),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
             ) {
-                when {
-                    state.isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
+                LauncherTopBar(
+                    destination = state.selectedDestination,
+                    categories = state.categories,
+                    itemCount = state.visibleApps.size,
+                    searchQuery = state.searchQuery,
+                    preferences = state.preferences,
+                    currentLanguageTag = state.currentLanguageTag,
+                    onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
+                    onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
+                    onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
+                    onAllPackagesFilterChange = { onEvent(Event.SetAllPackagesFilter(it)) },
+                    onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
+                    onToggleShowSystemInHome = { onEvent(Event.ToggleShowSystemInAll) },
+                    onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
+                    onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize(),
+                ) {
+                    when {
+                        state.isLoading -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
                         }
-                    }
-                    state.visibleApps.isEmpty() -> {
-                        EmptyStateView(
-                            destination = state.selectedDestination,
-                            searchQuery = state.searchQuery,
-                            onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
-                        )
-                    }
-                    state.preferences.layoutMode == LayoutMode.GRID -> {
-                        AppGrid(
-                            apps = state.visibleApps,
-                            showBadgeMeta = state.selectedDestination == NavDestination.AllPackages,
-                            loadIconBitmap = loadIconBitmap,
-                            onAppClick = { onEvent(Event.LaunchApp(it)) },
-                            onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
-                            onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
-                            onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
-                            onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
-                            onToggleHidden = {
-                                onEvent(
-                                    Event.SetHidden(
-                                        packageName = it.installed.packageName,
-                                        displayLabel = it.displayLabel,
-                                        hidden = !it.isHidden,
+                        state.visibleApps.isEmpty() -> {
+                            EmptyStateView(
+                                destination = state.selectedDestination,
+                                searchQuery = state.searchQuery,
+                                onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
+                            )
+                        }
+                        state.preferences.layoutMode == LayoutMode.GRID -> {
+                            AppGrid(
+                                apps = state.visibleApps,
+                                showBadgeMeta = state.selectedDestination == NavDestination.AllPackages,
+                                showPackageNames = state.preferences.showPackageNames,
+                                loadIconBitmap = loadIconBitmap,
+                                onAppClick = { onEvent(Event.LaunchApp(it)) },
+                                onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
+                                onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
+                                onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
+                                onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
+                                onToggleHidden = {
+                                    onEvent(
+                                        Event.SetHidden(
+                                            packageName = it.installed.packageName,
+                                            displayLabel = it.displayLabel,
+                                            hidden = !it.isHidden,
+                                        )
                                     )
-                                )
-                            },
-                            onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
-                            onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
-                        )
-                    }
-                    else -> {
-                        AppList(
-                            apps = state.visibleApps,
-                            showHiddenQuickUnhide = state.selectedDestination == NavDestination.Hidden,
-                            loadIconBitmap = loadIconBitmap,
-                            onAppClick = { onEvent(Event.LaunchApp(it)) },
-                            onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
-                            onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
-                            onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
-                            onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
-                            onToggleHidden = {
-                                onEvent(
-                                    Event.SetHidden(
-                                        packageName = it.installed.packageName,
-                                        displayLabel = it.displayLabel,
-                                        hidden = !it.isHidden,
+                                },
+                                onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
+                                onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
+                            )
+                        }
+                        else -> {
+                            AppList(
+                                apps = state.visibleApps,
+                                showHiddenQuickUnhide = state.selectedDestination == NavDestination.Hidden,
+                                loadIconBitmap = loadIconBitmap,
+                                onAppClick = { onEvent(Event.LaunchApp(it)) },
+                                onInspectComponents = { onEvent(Event.OpenComponentsSheet(it)) },
+                                onTogglePin = { onEvent(Event.TogglePinned(it.installed.packageName)) },
+                                onAssignCategories = { onEvent(Event.OpenAssignCategories(it)) },
+                                onCustomize = { onEvent(Event.OpenCustomizeApp(it)) },
+                                onToggleHidden = {
+                                    onEvent(
+                                        Event.SetHidden(
+                                            packageName = it.installed.packageName,
+                                            displayLabel = it.displayLabel,
+                                            hidden = !it.isHidden,
+                                        )
                                     )
-                                )
-                            },
-                            onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
-                            onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
-                        )
+                                },
+                                onAppInfo = { onEvent(Event.OpenAppInfo(it.installed.packageName)) },
+                                onUninstall = { onEvent(Event.RequestUninstall(it.installed.packageName)) },
+                            )
+                        }
                     }
                 }
             }
