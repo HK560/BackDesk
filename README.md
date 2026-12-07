@@ -1,5 +1,7 @@
 # BackDesk
 
+[![CI](https://github.com/HK560/BackDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/HK560/BackDesk/actions/workflows/ci.yml)
+
 A spatial planar app launcher and package management utility built for **PICO OS 6** using the **PICO Spatial SDK**.
 
 ## Features
@@ -45,6 +47,12 @@ Build the release APK (`arm64-v8a`):
 ```
 
 On Windows PowerShell, use `.\gradlew.bat` in place of `./gradlew`.
+
+## CI / CD
+
+- **Continuous Integration ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))**: Runs on every push/PR to `main` and manual dispatch. Executes unit tests (`./gradlew test`), builds both Debug and Release APKs, and uploads test reports and the Debug APK as workflow artifacts.
+- **Release Pipeline ([`.github/workflows/release.yml`](.github/workflows/release.yml))**: Triggered by pushing a `v*` tag (e.g. `v1.0.0`) or via `workflow_dispatch`. Builds APKs, generates `SHA256SUMS.txt`, and publishes a GitHub Release.
+  - **Optional Release Signing**: Configure repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to sign the Release APK; when omitted, an unsigned Release APK is published alongside the Debug APK.
 
 ## License
 

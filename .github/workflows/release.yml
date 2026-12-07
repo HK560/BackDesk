@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew test --stacktrace
+
+      - name: Prepare optional signing keystore
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Debug and Release APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+
+      - name: Prepare release assets
+        id: assets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+
+          if [ -z "$TAG" ]; then
+            echo "Release tag cannot be empty." >&2
+            exit 1
+          fi
+
+          ASSETS_DIR="$RUNNER_TEMP/release-assets"
+          mkdir -p "$ASSETS_DIR"
+
+          cp "app/build/outputs/apk/debug/app-debug.apk" "$ASSETS_DIR/BackDesk-${TAG}-debug.apk"
+
+          if [ "$SIGNED" = "true" ]; then
+            cp "app/build/outputs/apk/release/app-release.apk" "$ASSETS_DIR/BackDesk-${TAG}-release.apk"
+          else
+            cp "app/build/outputs/apk/release/app-release-unsigned.apk" "$ASSETS_DIR/BackDesk-${TAG}-release-unsigned.apk"
+          fi
+
+          (
+            cd "$ASSETS_DIR"
+            sha256sum BackDesk-* > SHA256SUMS.txt
+          )
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "assets_dir=$ASSETS_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ steps.assets.outputs.tag }}
+          ASSETS_DIR: ${{ steps.assets.outputs.assets_dir }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          if [ "$SIGNED" = "true" ]; then
+            SIGNING_NOTE="Release APK is signed."
+          else
+            SIGNING_NOTE="Release APK is unsigned because signing secrets were not configured."
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSETS_DIR"/* --clobber
+          else
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              gh release create "$TAG" "$ASSETS_DIR"/* \
+                --target "$TARGET_SHA" \
+                --title "BackDesk $TAG" \
+                --notes "$SIGNING_NOTE" \
+                --generate-notes
+            else
+              gh release create "$TAG" "$ASSETS_DIR"/* \
+                --title "BackDesk $TAG" \
+                --notes "$SIGNING_NOTE" \
+                --generate-notes
+            fi
+          fi
