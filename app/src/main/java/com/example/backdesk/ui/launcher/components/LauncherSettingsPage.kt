@@ -16,7 +16,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,9 +33,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.backdesk.R
-import com.example.backdesk.core.customization.model.AppSortOrder
 import com.example.backdesk.core.customization.model.LauncherPreferences
 import com.example.backdesk.core.customization.model.LayoutMode
+import com.example.backdesk.core.customization.model.ThemeMode
+import com.example.backdesk.platform.AndroidAppLocaleController
+import com.example.backdesk.ui.theme.AppPopupTheme
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
@@ -49,7 +56,8 @@ import com.pico.spatial.ui.design.TitleBar
 import com.pico.spatial.ui.design.containerCornerRadius
 import com.pico.spatial.ui.design.itemContentPadding
 import com.pico.spatial.ui.design.textStyle
-import com.pico.spatial.ui.design.windows.Sheet
+import com.pico.spatial.ui.design.windows.AlertDialog
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 
 /** 分组卡片圆角：组内多行共用一张卡片，仅外层保留圆角。 */
 private val SETTINGS_GROUP_RADIUS = 16.dp
@@ -66,11 +74,14 @@ fun LauncherSettingsPage(
     preferences: LauncherPreferences,
     packageCount: Int,
     hiddenPackageCount: Int,
+    currentLanguageTag: String?,
     onToggleShowSystemAppsInAll: () -> Unit,
     onToggleShowPackageNames: () -> Unit,
     onToggleIncludeHiddenInAllPackages: () -> Unit,
+    onToggleShowAdvancedSection: () -> Unit,
     onLayoutModeChange: (LayoutMode) -> Unit,
-    onSortOrderChange: (AppSortOrder) -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onLanguageSelected: (String?) -> Unit,
     onRefreshCatalog: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -149,30 +160,19 @@ fun LauncherSettingsPage(
                         checked = preferences.showPackageNames,
                         onToggle = onToggleShowPackageNames,
                     )
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_show_more_apps),
+                        supporting = stringResource(R.string.settings_show_more_apps_hint),
+                        checked = preferences.showAdvancedSection,
+                        onToggle = onToggleShowAdvancedSection,
+                    )
                 }
 
                 SettingsSection(title = stringResource(R.string.settings_section_view)) {
                     SettingsLayoutRow(
                         layoutMode = preferences.layoutMode,
                         onLayoutModeChange = onLayoutModeChange,
-                    )
-                    SettingsRowDivider()
-                    SettingsOptionRow(
-                        title = stringResource(R.string.sort_name_asc),
-                        selected = preferences.sortOrder == AppSortOrder.NAME_ASC,
-                        onClick = { onSortOrderChange(AppSortOrder.NAME_ASC) },
-                    )
-                    SettingsRowDivider()
-                    SettingsOptionRow(
-                        title = stringResource(R.string.sort_recent_used),
-                        selected = preferences.sortOrder == AppSortOrder.RECENT_USED,
-                        onClick = { onSortOrderChange(AppSortOrder.RECENT_USED) },
-                    )
-                    SettingsRowDivider()
-                    SettingsOptionRow(
-                        title = stringResource(R.string.sort_install_time),
-                        selected = preferences.sortOrder == AppSortOrder.INSTALL_TIME,
-                        onClick = { onSortOrderChange(AppSortOrder.INSTALL_TIME) },
                     )
                 }
             }
@@ -181,6 +181,18 @@ fun LauncherSettingsPage(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
+                    SettingsThemeRow(
+                        themeMode = preferences.themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                    )
+                    SettingsRowDivider()
+                    SettingsLanguageRow(
+                        currentLanguageTag = currentLanguageTag,
+                        onLanguageSelected = onLanguageSelected,
+                    )
+                }
+
                 SettingsSection(title = stringResource(R.string.settings_section_developer)) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.toggle_include_hidden_all_packages),
@@ -324,9 +336,90 @@ private fun SettingsLayoutRow(
 }
 
 @Composable
-private fun SettingsOptionRow(
+private fun SettingsThemeRow(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    var dialogOpen by remember { mutableStateOf(false) }
+    val labelRes = when (themeMode) {
+        ThemeMode.AUTO -> R.string.theme_auto
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
+    }
+
+    SettingsChoiceRow(
+        title = stringResource(R.string.settings_theme_mode),
+        currentLabel = stringResource(labelRes),
+        onClick = { dialogOpen = true },
+    )
+
+    if (dialogOpen) {
+        SettingsChoiceDialog(
+            title = stringResource(R.string.settings_theme_mode),
+            options = ThemeMode.values().map { mode ->
+                SettingsChoice(
+                    label = stringResource(
+                        when (mode) {
+                            ThemeMode.AUTO -> R.string.theme_auto
+                            ThemeMode.LIGHT -> R.string.theme_light
+                            ThemeMode.DARK -> R.string.theme_dark
+                        }
+                    ),
+                    selected = themeMode == mode,
+                    onSelect = {
+                        onThemeModeChange(mode)
+                        dialogOpen = false
+                    },
+                )
+            },
+            onDismiss = { dialogOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun SettingsLanguageRow(
+    currentLanguageTag: String?,
+    onLanguageSelected: (String?) -> Unit,
+) {
+    var dialogOpen by remember { mutableStateOf(false) }
+    val languages = listOf(
+        null to R.string.lang_system,
+        AndroidAppLocaleController.TAG_ENGLISH to R.string.lang_english,
+        AndroidAppLocaleController.TAG_CHINESE to R.string.lang_chinese,
+    )
+    val currentLabelRes = languages.firstOrNull { it.first == currentLanguageTag }?.second
+        ?: R.string.lang_system
+
+    SettingsChoiceRow(
+        title = stringResource(R.string.menu_language),
+        currentLabel = stringResource(currentLabelRes),
+        onClick = { dialogOpen = true },
+    )
+
+    if (dialogOpen) {
+        SettingsChoiceDialog(
+            title = stringResource(R.string.menu_language),
+            options = languages.map { (tag, labelRes) ->
+                SettingsChoice(
+                    label = stringResource(labelRes),
+                    selected = currentLanguageTag == tag,
+                    onSelect = {
+                        onLanguageSelected(tag)
+                        dialogOpen = false
+                    },
+                )
+            },
+            onDismiss = { dialogOpen = false },
+        )
+    }
+}
+
+/** 单选项行：行尾展示当前值，点击后由调用方弹出独立选择对话框。 */
+@Composable
+private fun SettingsChoiceRow(
     title: String,
-    selected: Boolean,
+    currentLabel: String,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -341,18 +434,100 @@ private fun SettingsOptionRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = if (selected) {
-            {
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = currentLabel,
+                    style = PicoTheme.typography.labelMedium,
+                    color = PicoTheme.colorScheme.labelSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Icon(
-                    painter = painterResource(R.drawable.ic_check),
+                    painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
+                    tint = PicoTheme.colorScheme.labelSecondary,
                     modifier = Modifier.size(18.dp),
                 )
             }
-        } else {
-            null
         },
     )
+}
+
+private data class SettingsChoice(
+    val label: String,
+    val selected: Boolean,
+    val onSelect: () -> Unit,
+)
+
+@Composable
+private fun SettingsChoiceDialog(
+    title: String,
+    options: List<SettingsChoice>,
+    onDismiss: () -> Unit,
+) {
+    // 系统材质弹窗固定为白色底，继续用浅色主题保证文字与勾选图标可读
+    AppPopupTheme {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    options.forEach { option ->
+                        SettingsChoiceDialogRow(
+                            label = option.label,
+                            selected = option.selected,
+                            onClick = option.onSelect,
+                        )
+                    }
+                }
+            },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Button(onClick = onDismiss, size = ButtonDefaults.Small) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsChoiceDialogRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .spatialHoverEffect()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) {
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 }
 
 @Composable

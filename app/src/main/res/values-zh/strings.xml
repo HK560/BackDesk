@@ -18,15 +18,13 @@
     <string name="cd_category_actions">分类操作</string>
 
     <!-- 顶部栏、搜索与视图控制 -->
-    <string name="title_apps_count_one">1 项</string>
-    <string name="title_apps_count_many">%1$d 项</string>
     <string name="search_placeholder">搜索应用名或包名…</string>
     <string name="cd_clear_search">清除搜索</string>
     <string name="layout_grid">网格</string>
     <string name="layout_list">列表</string>
-    <string name="cd_sort_menu">排序方式</string>
-    <string name="cd_filter_menu">包筛选</string>
-    <string name="cd_tools_menu">设置与工具</string>
+    <string name="cd_more_menu">更多选项</string>
+    <string name="menu_section_sort">排序方式</string>
+    <string name="menu_filter_packages">包类型</string>
     <string name="sort_name_asc">名称 (A-Z)</string>
     <string name="sort_recent_used">最近使用</string>
     <string name="sort_install_time">安装时间</string>
@@ -48,12 +46,19 @@
     <string name="settings_page_subtitle">启动器的进阶选项</string>
     <string name="action_back">返回</string>
     <string name="settings_section_library">应用库</string>
-    <string name="settings_section_view">视图与排序</string>
+    <string name="settings_section_view">视图</string>
+    <string name="settings_section_appearance">界面样式</string>
     <string name="settings_section_developer">开发者</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_show_system_apps_hint">在「全部应用」中把系统应用与用户应用一起展示。</string>
+    <string name="settings_show_more_apps">显示更多应用</string>
+    <string name="settings_show_more_apps_hint">在侧边栏显示「高级与开发者」分组（全部安装包）。</string>
     <string name="settings_show_package_names">显示应用包名</string>
     <string name="settings_show_package_names_hint">在网格卡片上附加包名；列表视图始终显示包名。</string>
+    <string name="settings_theme_mode">主题样式</string>
+    <string name="theme_auto">自动（同步系统）</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
     <string name="settings_layout_mode">布局方式</string>
     <string name="settings_include_hidden_hint">在「全部安装包」中保留已隐藏的包。</string>
     <string name="settings_catalog_stats_title">应用目录</string>

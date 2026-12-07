@@ -7,6 +7,7 @@ import com.example.backdesk.core.customization.model.AppSortOrder
 import com.example.backdesk.core.customization.model.LauncherPreferences
 import com.example.backdesk.core.customization.model.LauncherStateSnapshot
 import com.example.backdesk.core.customization.model.LayoutMode
+import com.example.backdesk.core.customization.model.ThemeMode
 import com.example.backdesk.core.model.IconSource
 import org.json.JSONArray
 import org.json.JSONObject
@@ -171,6 +172,8 @@ object LauncherStateJsonCodec {
             put("allPackagesFilter", prefs.allPackagesFilter.name)
             put("includeHiddenInAllPackages", prefs.includeHiddenInAllPackages)
             put("showPackageNames", prefs.showPackageNames)
+            put("themeMode", prefs.themeMode.name)
+            put("showAdvancedSection", prefs.showAdvancedSection)
         }
 
     private fun decodePreferences(obj: JSONObject?): LauncherPreferences {
@@ -182,6 +185,8 @@ object LauncherStateJsonCodec {
             allPackagesFilter = parseEnum(obj.optString("allPackagesFilter"), AllPackagesFilter.ALL),
             includeHiddenInAllPackages = obj.optBoolean("includeHiddenInAllPackages", true),
             showPackageNames = obj.optBoolean("showPackageNames", false),
+            themeMode = parseEnum(obj.optString("themeMode"), ThemeMode.AUTO),
+            showAdvancedSection = obj.optBoolean("showAdvancedSection", true),
         )
     }
 

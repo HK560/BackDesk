@@ -31,6 +31,8 @@ import com.example.backdesk.ui.launcher.components.EmptyStateView
 import com.example.backdesk.ui.launcher.components.LauncherSidebar
 import com.example.backdesk.ui.launcher.components.LauncherSettingsPage
 import com.example.backdesk.ui.launcher.components.LauncherTopBar
+import com.example.backdesk.ui.theme.AppPopupTheme
+import com.example.backdesk.ui.theme.BackDeskTheme
 import com.pico.spatial.ui.design.CircularProgressIndicator
 import com.pico.spatial.ui.design.VerticalDivider
 import com.pico.spatial.ui.design.windows.LocalSnackbarHostState
@@ -45,18 +47,20 @@ fun LauncherScreen() {
     val viewModel: LauncherViewModel = viewModel(factory = LauncherContainer.viewModelFactory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    SnackbarHost {
-        LauncherNoticeObserver(
-            pendingNotice = state.pendingNotice,
-            onConsume = { viewModel.onEvent(Event.ConsumeNotice) },
-            onUndoHide = { pkg -> viewModel.onEvent(Event.UndoHide(pkg)) },
-        )
+    BackDeskTheme(mode = state.preferences.themeMode) {
+        SnackbarHost {
+            LauncherNoticeObserver(
+                pendingNotice = state.pendingNotice,
+                onConsume = { viewModel.onEvent(Event.ConsumeNotice) },
+                onUndoHide = { pkg -> viewModel.onEvent(Event.UndoHide(pkg)) },
+            )
 
-        LauncherContent(
-            state = state,
-            onEvent = viewModel::onEvent,
-            loadIconBitmap = viewModel::loadIconBitmap,
-        )
+            LauncherContent(
+                state = state,
+                onEvent = viewModel::onEvent,
+                loadIconBitmap = viewModel::loadIconBitmap,
+            )
+        }
     }
 }
 
@@ -142,6 +146,7 @@ private fun LauncherContent(
             selectedDestination = if (state.isSettingsOpen) null else state.selectedDestination,
             navCounts = state.navCounts,
             categories = state.categories,
+            showAdvancedSection = state.preferences.showAdvancedSection,
             onSelectDestination = { onEvent(Event.SelectDestination(it)) },
             onOpenHiddenApps = { onEvent(Event.SelectDestination(NavDestination.Hidden)) },
             onOpenSettings = { onEvent(Event.OpenSettings) },
@@ -157,11 +162,14 @@ private fun LauncherContent(
                 preferences = state.preferences,
                 packageCount = state.navCounts.allPackages,
                 hiddenPackageCount = state.navCounts.hidden,
+                currentLanguageTag = state.currentLanguageTag,
                 onToggleShowSystemAppsInAll = { onEvent(Event.ToggleShowSystemInAll) },
                 onToggleShowPackageNames = { onEvent(Event.ToggleShowPackageNames) },
                 onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
+                onToggleShowAdvancedSection = { onEvent(Event.ToggleShowAdvancedSection) },
                 onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
-                onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
+                onThemeModeChange = { onEvent(Event.SetThemeMode(it)) },
+                onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
                 onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
                 onBack = { onEvent(Event.DismissSettings) },
                 modifier = Modifier
@@ -176,11 +184,8 @@ private fun LauncherContent(
             ) {
                 LauncherTopBar(
                     destination = state.selectedDestination,
-                    categories = state.categories,
-                    itemCount = state.visibleApps.size,
                     searchQuery = state.searchQuery,
                     preferences = state.preferences,
-                    currentLanguageTag = state.currentLanguageTag,
                     onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
                     onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
                     onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
@@ -188,7 +193,6 @@ private fun LauncherContent(
                     onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
                     onToggleShowSystemInHome = { onEvent(Event.ToggleShowSystemInAll) },
                     onRefreshCatalog = { onEvent(Event.RefreshCatalog) },
-                    onLanguageSelected = { onEvent(Event.SetLanguage(it)) },
                 )
 
                 Box(
@@ -265,53 +269,55 @@ private fun LauncherContent(
         }
     }
 
-    // 各类模态编辑与浏览器弹窗
-    CustomizeAppSheet(
-        draft = state.customizeAppDraft,
-        presets = state.presetIcons,
-        loadIconBitmap = loadIconBitmap,
-        onNameChange = { onEvent(Event.UpdateCustomNameInput(it)) },
-        onResetName = { onEvent(Event.ResetCustomNameDraft) },
-        onPickImage = { onEvent(Event.PickCustomImage) },
-        onSelectPreset = { onEvent(Event.SelectPresetIconDraft(it)) },
-        onResetIcon = { onEvent(Event.ResetIconDraft) },
-        onResetAll = { onEvent(Event.ResetAllCustomizeDraft) },
-        onSave = { onEvent(Event.SaveCustomizeApp) },
-        onDismiss = { onEvent(Event.DismissCustomizeApp) },
-    )
+    // 各类模态编辑与浏览器弹窗：系统材质为白色底，统一套用浅色浮层主题
+    AppPopupTheme {
+        CustomizeAppSheet(
+            draft = state.customizeAppDraft,
+            presets = state.presetIcons,
+            loadIconBitmap = loadIconBitmap,
+            onNameChange = { onEvent(Event.UpdateCustomNameInput(it)) },
+            onResetName = { onEvent(Event.ResetCustomNameDraft) },
+            onPickImage = { onEvent(Event.PickCustomImage) },
+            onSelectPreset = { onEvent(Event.SelectPresetIconDraft(it)) },
+            onResetIcon = { onEvent(Event.ResetIconDraft) },
+            onResetAll = { onEvent(Event.ResetAllCustomizeDraft) },
+            onSave = { onEvent(Event.SaveCustomizeApp) },
+            onDismiss = { onEvent(Event.DismissCustomizeApp) },
+        )
 
-    AssignCategoriesSheet(
-        draft = state.assignCategoriesDraft,
-        categories = state.categories,
-        onToggleCategory = { onEvent(Event.ToggleCategoryAssignment(it)) },
-        onQuickInputChange = { onEvent(Event.UpdateQuickCategoryInput(it)) },
-        onQuickAddCategory = { onEvent(Event.QuickAddAndSelectCategory) },
-        onSave = { onEvent(Event.SaveCategoryAssignments) },
-        onDismiss = { onEvent(Event.DismissAssignCategories) },
-    )
+        AssignCategoriesSheet(
+            draft = state.assignCategoriesDraft,
+            categories = state.categories,
+            onToggleCategory = { onEvent(Event.ToggleCategoryAssignment(it)) },
+            onQuickInputChange = { onEvent(Event.UpdateQuickCategoryInput(it)) },
+            onQuickAddCategory = { onEvent(Event.QuickAddAndSelectCategory) },
+            onSave = { onEvent(Event.SaveCategoryAssignments) },
+            onDismiss = { onEvent(Event.DismissAssignCategories) },
+        )
 
-    CategoryEditorDialog(
-        draft = state.categoryEditorDraft,
-        onNameChange = { onEvent(Event.UpdateCategoryNameInput(it)) },
-        onSubmit = { onEvent(Event.SubmitCategoryEditor) },
-        onDismiss = { onEvent(Event.DismissCategoryEditor) },
-    )
+        CategoryEditorDialog(
+            draft = state.categoryEditorDraft,
+            onNameChange = { onEvent(Event.UpdateCategoryNameInput(it)) },
+            onSubmit = { onEvent(Event.SubmitCategoryEditor) },
+            onDismiss = { onEvent(Event.DismissCategoryEditor) },
+        )
 
-    DeleteCategoryConfirmDialog(
-        category = state.deleteCategoryConfirm,
-        onConfirm = { onEvent(Event.ConfirmDeleteCategory) },
-        onDismiss = { onEvent(Event.DismissDeleteCategory) },
-    )
+        DeleteCategoryConfirmDialog(
+            category = state.deleteCategoryConfirm,
+            onConfirm = { onEvent(Event.ConfirmDeleteCategory) },
+            onDismiss = { onEvent(Event.DismissDeleteCategory) },
+        )
 
-    AppComponentsSheet(
-        state = state.componentsDialogState,
-        onSelectTab = { onEvent(Event.SelectComponentsTab(it)) },
-        onSearchChange = { onEvent(Event.UpdateComponentSearch(it)) },
-        onLaunchActivity = { pkg, cls -> onEvent(Event.LaunchComponentActivity(pkg, cls)) },
-        onSetDefaultActivity = { pkg, cls -> onEvent(Event.SetDefaultLaunchActivity(pkg, cls)) },
-        onStartService = { pkg, cls, simple ->
-            onEvent(Event.StartComponentService(pkg, cls, simple))
-        },
-        onDismiss = { onEvent(Event.DismissComponentsSheet) },
-    )
+        AppComponentsSheet(
+            state = state.componentsDialogState,
+            onSelectTab = { onEvent(Event.SelectComponentsTab(it)) },
+            onSearchChange = { onEvent(Event.UpdateComponentSearch(it)) },
+            onLaunchActivity = { pkg, cls -> onEvent(Event.LaunchComponentActivity(pkg, cls)) },
+            onSetDefaultActivity = { pkg, cls -> onEvent(Event.SetDefaultLaunchActivity(pkg, cls)) },
+            onStartService = { pkg, cls, simple ->
+                onEvent(Event.StartComponentService(pkg, cls, simple))
+            },
+            onDismiss = { onEvent(Event.DismissComponentsSheet) },
+        )
+    }
 }

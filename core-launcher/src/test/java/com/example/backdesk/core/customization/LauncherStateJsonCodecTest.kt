@@ -7,6 +7,7 @@ import com.example.backdesk.core.customization.model.AppSortOrder
 import com.example.backdesk.core.customization.model.LauncherPreferences
 import com.example.backdesk.core.customization.model.LauncherStateSnapshot
 import com.example.backdesk.core.customization.model.LayoutMode
+import com.example.backdesk.core.customization.model.ThemeMode
 import com.example.backdesk.core.customization.repository.FileCustomizationStorage
 import com.example.backdesk.core.customization.repository.LauncherStateJsonCodec
 import com.example.backdesk.core.model.IconSource
@@ -56,6 +57,8 @@ class LauncherStateJsonCodecTest {
                 allPackagesFilter = AllPackagesFilter.NON_LAUNCHER_ONLY,
                 includeHiddenInAllPackages = false,
                 showPackageNames = true,
+                themeMode = ThemeMode.DARK,
+                showAdvancedSection = false,
             ),
         )
 

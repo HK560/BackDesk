@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.backdesk.R
 import com.example.backdesk.ui.launcher.CategoryEditorDraft
+import com.example.backdesk.ui.theme.AppPopupTheme
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
@@ -36,55 +37,57 @@ fun CategoryEditorDialog(
         R.string.dialog_create_category_title
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(titleRes)) },
-        content = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.label_category_name),
-                    style = PicoTheme.typography.labelMedium,
-                    color = PicoTheme.colorScheme.labelSecondary,
-                )
-                TextField(
-                    value = draft.nameInput,
-                    onValueChange = onNameChange,
+    AppPopupTheme {
+        AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(titleRes)) },
+            content = {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    isError = draft.error != null,
-                    placeholder = { Text(stringResource(R.string.placeholder_category_name)) },
-                    supportingText = draft.error?.let { error ->
-                        { Text(stringResource(resolveCategoryErrorRes(error))) }
-                    },
-                )
-            }
-        },
-        buttons = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = onDismiss,
-                    size = ButtonDefaults.Regular,
-                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(
+                        text = stringResource(R.string.label_category_name),
+                        style = PicoTheme.typography.labelMedium,
+                        color = PicoTheme.colorScheme.labelSecondary,
+                    )
+                    TextField(
+                        value = draft.nameInput,
+                        onValueChange = onNameChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = draft.error != null,
+                        placeholder = { Text(stringResource(R.string.placeholder_category_name)) },
+                        supportingText = draft.error?.let { error ->
+                            { Text(stringResource(resolveCategoryErrorRes(error))) }
+                        },
+                    )
                 }
-                Button(
-                    onClick = onSubmit,
-                    size = ButtonDefaults.Regular,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PicoTheme.colorScheme.interaction,
-                        contentColor = PicoTheme.colorScheme.labelPrimaryLight,
-                    ),
-                    modifier = Modifier.weight(1f),
+            },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.action_save))
+                    Button(
+                        onClick = onDismiss,
+                        size = ButtonDefaults.Regular,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    Button(
+                        onClick = onSubmit,
+                        size = ButtonDefaults.Regular,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PicoTheme.colorScheme.interaction,
+                            contentColor = PicoTheme.colorScheme.labelPrimaryLight,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_save))
+                    }
                 }
-            }
-        },
-    )
+            },
+            )
+    }
 }

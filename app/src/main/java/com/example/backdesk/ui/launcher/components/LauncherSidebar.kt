@@ -36,8 +36,7 @@ import com.example.backdesk.core.customization.model.AppCategory
 import com.example.backdesk.core.customization.model.NavCounts
 import com.example.backdesk.core.customization.model.NavDestination
 import com.example.backdesk.domain.model.LauncherCategorySummary
-import com.pico.spatial.ui.design.Button
-import com.pico.spatial.ui.design.ButtonDefaults
+import com.example.backdesk.ui.theme.AppPopupTheme
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
 import com.pico.spatial.ui.design.IconButtonDefaults
@@ -70,6 +69,7 @@ fun LauncherSidebar(
     selectedDestination: NavDestination?,
     navCounts: NavCounts,
     categories: List<LauncherCategorySummary>,
+    showAdvancedSection: Boolean,
     onSelectDestination: (NavDestination) -> Unit,
     onOpenHiddenApps: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -173,7 +173,38 @@ fun LauncherSidebar(
             }
 
             SideNavigationSection(
-                title = { Text(stringResource(R.string.sidebar_section_categories)) },
+                // 新建入口收敛到分组标题右侧：既保留快捷入口，又不再占用一整行按钮
+                title = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sidebar_section_categories),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .spatialHoverEffect()
+                                .clickable(
+                                    role = Role.Button,
+                                    onClick = onCreateCategory,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plus),
+                                contentDescription = stringResource(R.string.action_new_category),
+                                tint = PicoTheme.colorScheme.labelSecondary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                },
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     categories.forEach { summary ->
@@ -185,36 +216,22 @@ fun LauncherSidebar(
                             onDelete = { onDeleteCategory(summary.category) },
                         )
                     }
-                    Button(
-                        onClick = onCreateCategory,
-                        size = ButtonDefaults.Small,
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_plus),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                    ) {
-                        Text(stringResource(R.string.action_new_category), maxLines = 1)
-                    }
                 }
             }
 
-            SideNavigationSection(
-                title = { Text(stringResource(R.string.sidebar_section_advanced)) },
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_all_packages),
-                        iconRes = R.drawable.ic_packages,
-                        count = navCounts.allPackages,
-                        selected = selectedDestination == NavDestination.AllPackages,
-                        onClick = { onSelectDestination(NavDestination.AllPackages) },
-                    )
+            if (showAdvancedSection) {
+                SideNavigationSection(
+                    title = { Text(stringResource(R.string.sidebar_section_advanced)) },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SidebarNavRow(
+                            label = stringResource(R.string.nav_all_packages),
+                            iconRes = R.drawable.ic_packages,
+                            count = navCounts.allPackages,
+                            selected = selectedDestination == NavDestination.AllPackages,
+                            onClick = { onSelectDestination(NavDestination.AllPackages) },
+                        )
+                    }
                 }
             }
         }
@@ -348,27 +365,29 @@ private fun CategoryNavRow(
                         )
                     }
                     if (menuOpen) {
-                        Menu(onDismissRequest = { menuOpen = false }) {
-                            MenuItem(
-                                title = { Text(stringResource(R.string.action_rename)) },
-                                leadingIcon = {
-                                    Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp))
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onRename()
-                                },
-                            )
-                            MenuItem(
-                                title = { Text(stringResource(R.string.action_delete)) },
-                                leadingIcon = {
-                                    Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onDelete()
-                                },
-                            )
+                        AppPopupTheme {
+                            Menu(onDismissRequest = { menuOpen = false }) {
+                                MenuItem(
+                                    title = { Text(stringResource(R.string.action_rename)) },
+                                    leadingIcon = {
+                                        Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp))
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        onRename()
+                                    },
+                                )
+                                MenuItem(
+                                    title = { Text(stringResource(R.string.action_delete)) },
+                                    leadingIcon = {
+                                        Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        onDelete()
+                                    },
+                                )
+                            }
                         }
                     }
                 }

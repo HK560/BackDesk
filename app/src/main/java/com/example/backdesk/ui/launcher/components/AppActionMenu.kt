@@ -10,6 +10,7 @@ import com.example.backdesk.R
 import com.example.backdesk.core.customization.model.ResolvedAppItem
 import com.example.backdesk.core.launcher.AndroidAppLauncherController
 import com.example.backdesk.core.model.AppLaunchKind
+import com.example.backdesk.ui.theme.AppPopupTheme
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.menu.Menu
@@ -72,78 +73,80 @@ fun AppActionMenu(
         appType = item.installed.appType,
     )
 
-    Menu(onDismissRequest = onDismiss) {
-        if (item.isEffectiveLaunchable) {
+    AppPopupTheme {
+        Menu(onDismissRequest = onDismiss) {
+            if (item.isEffectiveLaunchable) {
+                MenuItem(
+                    title = { Text(stringResource(R.string.action_open)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_media), null, Modifier.size(18.dp)) },
+                    onClick = {
+                        onDismiss()
+                        onOpen()
+                    },
+                )
+            }
             MenuItem(
-                title = { Text(stringResource(R.string.action_open)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_media), null, Modifier.size(18.dp)) },
+                title = { Text(stringResource(R.string.action_components)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_components), null, Modifier.size(18.dp)) },
                 onClick = {
                     onDismiss()
-                    onOpen()
+                    onInspectComponents()
                 },
             )
-        }
-        MenuItem(
-            title = { Text(stringResource(R.string.action_components)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_components), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onInspectComponents()
-            },
-        )
-        MenuItem(
-            title = {
-                Text(stringResource(if (item.isPinned) R.string.action_unpin else R.string.action_pin))
-            },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_pin), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onTogglePin()
-            },
-        )
-        MenuItem(
-            title = { Text(stringResource(R.string.action_categories)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onAssignCategories()
-            },
-        )
-        MenuItem(
-            title = { Text(stringResource(R.string.action_customize)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onCustomize()
-            },
-        )
-        MenuItem(
-            title = {
-                Text(stringResource(if (item.isHidden) R.string.action_unhide else R.string.action_hide))
-            },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_eye_off), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onToggleHidden()
-            },
-        )
-        MenuItem(
-            title = { Text(stringResource(R.string.action_app_info)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                onAppInfo()
-            },
-        )
-        if (canUninstall) {
             MenuItem(
-                title = { Text(stringResource(R.string.action_uninstall)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp)) },
+                title = {
+                    Text(stringResource(if (item.isPinned) R.string.action_unpin else R.string.action_pin))
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_pin), null, Modifier.size(18.dp)) },
                 onClick = {
                     onDismiss()
-                    onUninstall()
+                    onTogglePin()
                 },
             )
+            MenuItem(
+                title = { Text(stringResource(R.string.action_categories)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(18.dp)) },
+                onClick = {
+                    onDismiss()
+                    onAssignCategories()
+                },
+            )
+            MenuItem(
+                title = { Text(stringResource(R.string.action_customize)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp)) },
+                onClick = {
+                    onDismiss()
+                    onCustomize()
+                },
+            )
+            MenuItem(
+                title = {
+                    Text(stringResource(if (item.isHidden) R.string.action_unhide else R.string.action_hide))
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_eye_off), null, Modifier.size(18.dp)) },
+                onClick = {
+                    onDismiss()
+                    onToggleHidden()
+                },
+            )
+            MenuItem(
+                title = { Text(stringResource(R.string.action_app_info)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp)) },
+                onClick = {
+                    onDismiss()
+                    onAppInfo()
+                },
+            )
+            if (canUninstall) {
+                MenuItem(
+                    title = { Text(stringResource(R.string.action_uninstall)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp)) },
+                    onClick = {
+                        onDismiss()
+                        onUninstall()
+                    },
+                )
+            }
         }
     }
 }

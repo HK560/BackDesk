@@ -20,3 +20,12 @@ enum class AllPackagesFilter {
     NON_LAUNCHER_ONLY,
     NO_UI_ONLY,
 }
+
+/**
+ * 应用外观主题：AUTO 跟随系统深浅色，其余为固定模式。
+ */
+enum class ThemeMode {
+    AUTO,
+    LIGHT,
+    DARK,
+}

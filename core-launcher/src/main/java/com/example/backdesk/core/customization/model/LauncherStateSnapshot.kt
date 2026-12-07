@@ -9,6 +9,9 @@ data class LauncherPreferences(
     val includeHiddenInAllPackages: Boolean = true,
     // 默认隐藏包名：普通使用场景下应用名称已足够，仅开发者排查时按需开启
     val showPackageNames: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.AUTO,
+    // 默认展示「高级与开发者」分组，关闭后侧边栏只保留日常视图
+    val showAdvancedSection: Boolean = true,
 )
 
 data class LauncherStateSnapshot(

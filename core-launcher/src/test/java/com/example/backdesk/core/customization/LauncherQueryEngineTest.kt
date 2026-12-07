@@ -151,6 +151,15 @@ class LauncherQueryEngineTest {
 
         assertTrue(LauncherQueryEngine.resolveAndFilter(allApps, snapshot, NavDestination.Pinned, "").isEmpty())
         assertTrue(LauncherQueryEngine.resolveAndFilter(allApps, snapshot, NavDestination.Category("cat-1"), "").isEmpty())
+        // 隐藏应用同样不参与常规视图的搜索命中
+        assertTrue(
+            LauncherQueryEngine.resolveAndFilter(
+                allApps,
+                snapshot,
+                NavDestination.All,
+                vrSideload.defaultLabel,
+            ).isEmpty()
+        )
         val hidden = LauncherQueryEngine.resolveAndFilter(allApps, snapshot, NavDestination.Hidden, "")
         assertEquals(listOf(vrSideload.packageName), hidden.map { it.installed.packageName })
     }

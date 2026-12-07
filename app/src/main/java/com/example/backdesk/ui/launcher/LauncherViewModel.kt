@@ -81,6 +81,8 @@ class LauncherViewModel(
                 it.copy(includeHiddenInAllPackages = !it.includeHiddenInAllPackages)
             }
             Event.ToggleShowPackageNames -> updatePrefs { it.copy(showPackageNames = !it.showPackageNames) }
+            is Event.SetThemeMode -> updatePrefs { it.copy(themeMode = event.mode) }
+            Event.ToggleShowAdvancedSection -> toggleShowAdvancedSection()
             Event.OpenSettings -> _uiState.update { it.copy(isSettingsOpen = true) }
             Event.DismissSettings -> _uiState.update { it.copy(isSettingsOpen = false) }
             Event.RefreshCatalog -> viewModelScope.launch { refreshInstalledApps() }
@@ -254,7 +256,20 @@ class LauncherViewModel(
         ) {
             return NavDestination.All
         }
+        // 关闭「显示更多应用」后，高级分组不可见，禁止停留在其下的「全部安装包」视图
+        if (destination == NavDestination.AllPackages && !snapshot.preferences.showAdvancedSection) {
+            return NavDestination.All
+        }
         return destination
+    }
+
+    private fun toggleShowAdvancedSection() {
+        val nextVisible = !_uiState.value.preferences.showAdvancedSection
+        if (!nextVisible && _uiState.value.selectedDestination == NavDestination.AllPackages) {
+            _uiState.update { it.copy(selectedDestination = NavDestination.All) }
+            recomputeUiState(repository.customizationState.value)
+        }
+        updatePrefs { it.copy(showAdvancedSection = nextVisible) }
     }
 
     private fun selectDestination(destination: NavDestination) {

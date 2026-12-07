@@ -4,6 +4,7 @@ import com.example.backdesk.core.customization.model.AllPackagesFilter
 import com.example.backdesk.core.customization.model.CategoryMutationError
 import com.example.backdesk.core.customization.model.LayoutMode
 import com.example.backdesk.core.customization.model.NavDestination
+import com.example.backdesk.core.customization.model.ThemeMode
 import com.example.backdesk.core.model.AppLaunchKind
 import com.example.backdesk.core.model.AppType
 import com.example.backdesk.core.model.ComponentEntry
@@ -179,6 +180,30 @@ class LauncherViewModelTest {
             listOf(appSystemService.packageName),
             vm.uiState.value.visibleApps.map { it.installed.packageName },
         )
+    }
+
+    @Test
+    fun `hiding advanced section returns from AllPackages and applies theme mode`() = runTest {
+        val (vm, _, _) = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(Event.SelectDestination(NavDestination.AllPackages))
+        advanceUntilIdle()
+        assertEquals(NavDestination.AllPackages, vm.uiState.value.selectedDestination)
+
+        vm.onEvent(Event.ToggleShowAdvancedSection)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.preferences.showAdvancedSection)
+        assertEquals(NavDestination.All, vm.uiState.value.selectedDestination)
+
+        // 分组已隐藏时再次选择「全部安装包」也会被回退，避免停留于不可见视图
+        vm.onEvent(Event.SelectDestination(NavDestination.AllPackages))
+        advanceUntilIdle()
+        assertEquals(NavDestination.All, vm.uiState.value.selectedDestination)
+
+        vm.onEvent(Event.SetThemeMode(ThemeMode.DARK))
+        advanceUntilIdle()
+        assertEquals(ThemeMode.DARK, vm.uiState.value.preferences.themeMode)
     }
 
     @Test

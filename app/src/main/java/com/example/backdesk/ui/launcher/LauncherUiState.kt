@@ -9,6 +9,7 @@ import com.example.backdesk.core.customization.model.LayoutMode
 import com.example.backdesk.core.customization.model.NavCounts
 import com.example.backdesk.core.customization.model.NavDestination
 import com.example.backdesk.core.customization.model.ResolvedAppItem
+import com.example.backdesk.core.customization.model.ThemeMode
 import com.example.backdesk.core.model.IconImportError
 import com.example.backdesk.core.model.IconSource
 import com.example.backdesk.core.model.LaunchResult
@@ -101,6 +102,8 @@ sealed interface Event {
     data class SetAllPackagesFilter(val filter: AllPackagesFilter) : Event
     data object ToggleIncludeHiddenInAllPackages : Event
     data object ToggleShowPackageNames : Event
+    data class SetThemeMode(val mode: ThemeMode) : Event
+    data object ToggleShowAdvancedSection : Event
     data object OpenSettings : Event
     data object DismissSettings : Event
     data object RefreshCatalog : Event

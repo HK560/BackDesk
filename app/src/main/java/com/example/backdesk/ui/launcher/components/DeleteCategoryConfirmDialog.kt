@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.backdesk.R
 import com.example.backdesk.core.customization.model.AppCategory
+import com.example.backdesk.ui.theme.AppPopupTheme
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
@@ -26,39 +27,41 @@ fun DeleteCategoryConfirmDialog(
 ) {
     if (category == null) return
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_delete_category_title)) },
-        content = {
-            Text(
-                text = stringResource(R.string.dialog_delete_category_body, category.name),
-                style = PicoTheme.typography.bodyMediumMultiline,
+    AppPopupTheme {
+        AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.dialog_delete_category_title)) },
+            content = {
+                Text(
+                    text = stringResource(R.string.dialog_delete_category_body, category.name),
+                    style = PicoTheme.typography.bodyMediumMultiline,
+                )
+            },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onDismiss,
+                        size = ButtonDefaults.Regular,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        size = ButtonDefaults.Regular,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PicoTheme.colorScheme.error,
+                            contentColor = PicoTheme.colorScheme.labelPrimaryLight,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_delete))
+                    }
+                }
+            },
             )
-        },
-        buttons = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = onDismiss,
-                    size = ButtonDefaults.Regular,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-                Button(
-                    onClick = onConfirm,
-                    size = ButtonDefaults.Regular,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PicoTheme.colorScheme.error,
-                        contentColor = PicoTheme.colorScheme.labelPrimaryLight,
-                    ),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.action_delete))
-                }
-            }
-        },
-    )
+    }
 }
