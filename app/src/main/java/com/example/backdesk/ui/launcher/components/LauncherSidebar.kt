@@ -1,7 +1,9 @@
 package com.example.backdesk.ui.launcher.components
 
+import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,8 +47,17 @@ import com.pico.spatial.ui.design.menu.Menu
 import com.pico.spatial.ui.design.menu.MenuItem
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 
+/** 进入「已隐藏应用」视图所需的标题连续点击次数。 */
+private const val HIDDEN_SECTION_TAP_COUNT = 5
+
+/** 相邻两次点击允许的最大间隔（毫秒），超过即视为新一轮点击重新计数。 */
+private const val HIDDEN_SECTION_TAP_MAX_GAP_MILLIS = 1_500L
+
 /**
  * 左侧 SpatialUI SideNavigation：组织应用库、自定义多分类及高级/开发者预设视图。
+ *
+ * 「已隐藏应用」不再作为常驻导航项展示，改为连续点击标题 [HIDDEN_SECTION_TAP_COUNT] 次进入，
+ * 由 [onOpenHiddenApps] 承接跳转，避免普通用户误入隐藏区。
  */
 @Composable
 fun LauncherSidebar(
@@ -54,6 +65,7 @@ fun LauncherSidebar(
     navCounts: NavCounts,
     categories: List<LauncherCategorySummary>,
     onSelectDestination: (NavDestination) -> Unit,
+    onOpenHiddenApps: () -> Unit,
     onCreateCategory: () -> Unit,
     onRenameCategory: (AppCategory) -> Unit,
     onDeleteCategory: (AppCategory) -> Unit,
@@ -64,10 +76,28 @@ fun LauncherSidebar(
             .width(256.dp)
             .fillMaxHeight(),
         header = {
+            // 隐藏入口手势状态需要跨重组保留，放在 header 内部 remember 即可（侧边栏切换视图时不会重建）
+            val hiddenEntryTapDetector = remember {
+                RepeatedTapDetector(
+                    requiredTaps = HIDDEN_SECTION_TAP_COUNT,
+                    maxGapMillis = HIDDEN_SECTION_TAP_MAX_GAP_MILLIS,
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(80.dp)
+                    // 整个左上角标题区都可命中：VR 射线点击对纯文字区域容错较低，扩大范围可减少误失
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        // 使用 null indication：隐藏手势不应出现涟漪或按压缩放之类「可点击」暗示
+                        indication = null,
+                        onClick = {
+                            if (hiddenEntryTapDetector.onTap(SystemClock.uptimeMillis())) {
+                                onOpenHiddenApps()
+                            }
+                        },
+                    )
                     .padding(start = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -172,13 +202,6 @@ fun LauncherSidebar(
                     count = navCounts.allPackages,
                     selected = selectedDestination == NavDestination.AllPackages,
                     onClick = { onSelectDestination(NavDestination.AllPackages) },
-                )
-                SidebarNavRow(
-                    label = stringResource(R.string.nav_hidden_apps),
-                    iconRes = R.drawable.ic_eye_off,
-                    count = navCounts.hidden,
-                    selected = selectedDestination == NavDestination.Hidden,
-                    onClick = { onSelectDestination(NavDestination.Hidden) },
                 )
             }
         }

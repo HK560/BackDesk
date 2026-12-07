@@ -142,6 +142,7 @@ private fun LauncherContent(
             navCounts = state.navCounts,
             categories = state.categories,
             onSelectDestination = { onEvent(Event.SelectDestination(it)) },
+            onOpenHiddenApps = { onEvent(Event.SelectDestination(NavDestination.Hidden)) },
             onCreateCategory = { onEvent(Event.OpenCreateCategory) },
             onRenameCategory = { onEvent(Event.OpenRenameCategory(it)) },
             onDeleteCategory = { onEvent(Event.RequestDeleteCategory(it)) },
