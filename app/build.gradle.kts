@@ -98,6 +98,11 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.ui.tooling.preview)
+
+    // POC: 仅 debug 构建验证 Shizuku 提权通道，release 不引入相关依赖与权限
+    debugImplementation("dev.rikka.shizuku:api:13.1.5")
+    debugImplementation("dev.rikka.shizuku:aidl:13.1.5")
+    debugImplementation("dev.rikka.shizuku:provider:13.1.5")
 }
 
 configurations.all {

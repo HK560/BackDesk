@@ -48,6 +48,11 @@ Build the release APK (`arm64-v8a`):
 
 On Windows PowerShell, use `.\gradlew.bat` in place of `./gradlew`.
 
+## Documents
+
+- [App Freeze (Shizuku) Feasibility Record](docs/app-freeze-shizuku-poc.md): emulator verification results, PICO platform limits, and production design draft.
+- [App Freeze Real-device Debug Checklist](tasks/freeze-real-device-checklist.md): step-by-step checks for PICO Space Pro when hardware is available.
+
 ## CI / CD
 
 - **Continuous Integration ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))**: Runs on every push/PR to `main` and manual dispatch. Executes unit tests (`./gradlew test`), builds both Debug and Release APKs, and uploads test reports and the Debug APK as workflow artifacts.
