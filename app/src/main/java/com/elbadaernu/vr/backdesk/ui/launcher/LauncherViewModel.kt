@@ -118,6 +118,8 @@ class LauncherViewModel(
             is Event.LaunchApp -> handleLaunchApp(event.item)
             is Event.TogglePinned -> viewModelScope.launch { repository.togglePinned(event.packageName) }
             is Event.SetHidden -> handleSetHidden(event.packageName, event.displayLabel, event.hidden)
+            is Event.HideApps -> hideApps(event.packageNames)
+            is Event.MoveAppsToCategory -> moveAppsToCategory(event.packageNames, event.categoryId)
             is Event.UndoHide -> viewModelScope.launch { repository.setHidden(event.packageName, false) }
             is Event.OpenAppInfo -> repository.openAppDetails(event.packageName)
             is Event.RequestUninstall -> repository.requestUninstall(event.packageName)
@@ -385,6 +387,29 @@ class LauncherViewModel(
                 _uiState.update {
                     it.copy(pendingNotice = UiNotice.AppHidden(packageName, displayLabel))
                 }
+            }
+        }
+    }
+
+    /** 批量隐藏：逐项落盘后给出一次汇总反馈，避免每个应用各弹一条提示。 */
+    private fun hideApps(packageNames: Set<String>) {
+        if (packageNames.isEmpty()) return
+        viewModelScope.launch {
+            packageNames.forEach { repository.setHidden(it, true) }
+            _uiState.update { it.copy(pendingNotice = UiNotice.AppsHidden(packageNames.size)) }
+        }
+    }
+
+    /**
+     * 将选中应用加入指定分类（保留已有分类，避免批量操作意外移除原有归属）。
+     */
+    private fun moveAppsToCategory(packageNames: Set<String>, categoryId: String) {
+        if (packageNames.isEmpty()) return
+        viewModelScope.launch {
+            val categoriesByPackage = cachedResolvedApps.associate { it.installed.packageName to it.categoryIds }
+            packageNames.forEach { packageName ->
+                val current = categoriesByPackage[packageName].orEmpty()
+                repository.setAppCategories(packageName, current + categoryId)
             }
         }
     }

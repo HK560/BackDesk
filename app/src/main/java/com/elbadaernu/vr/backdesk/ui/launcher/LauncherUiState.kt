@@ -23,6 +23,7 @@ import com.elbadaernu.vr.backdesk.domain.model.LauncherCategorySummary
  */
 sealed interface UiNotice {
     data class AppHidden(val packageName: String, val displayLabel: String) : UiNotice
+    data class AppsHidden(val count: Int) : UiNotice
     data class LaunchFailed(val displayLabel: String, val result: LaunchResult) : UiNotice
     data class ServiceFeedback(val serviceName: String, val result: ServiceStartResult) : UiNotice
     data class IconImportFailed(val error: IconImportError) : UiNotice
@@ -112,6 +113,8 @@ sealed interface Event {
     data class LaunchApp(val item: ResolvedAppItem) : Event
     data class TogglePinned(val packageName: String) : Event
     data class SetHidden(val packageName: String, val displayLabel: String, val hidden: Boolean) : Event
+    data class HideApps(val packageNames: Set<String>) : Event
+    data class MoveAppsToCategory(val packageNames: Set<String>, val categoryId: String) : Event
     data class UndoHide(val packageName: String) : Event
     data class OpenAppInfo(val packageName: String) : Event
     data class RequestUninstall(val packageName: String) : Event

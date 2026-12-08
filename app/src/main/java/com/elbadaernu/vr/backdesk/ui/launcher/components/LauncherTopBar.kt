@@ -28,6 +28,8 @@ import com.elbadaernu.vr.backdesk.core.customization.model.LauncherPreferences
 import com.elbadaernu.vr.backdesk.core.customization.model.LayoutMode
 import com.elbadaernu.vr.backdesk.core.customization.model.NavDestination
 import com.elbadaernu.vr.backdesk.ui.theme.AppPopupTheme
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.HorizontalDivider
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
@@ -82,6 +84,8 @@ fun LauncherTopBar(
     destination: NavDestination,
     searchQuery: String,
     preferences: LauncherPreferences,
+    isEditing: Boolean,
+    onExitEditing: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onLayoutModeChange: (LayoutMode) -> Unit,
     onSortOrderChange: (AppSortOrder) -> Unit,
@@ -117,19 +121,29 @@ fun LauncherTopBar(
             }
         },
         trailingActions = {
-            LayoutModeSegments(
-                layoutMode = preferences.layoutMode,
-                onSelect = onLayoutModeChange,
-            )
-            MoreMenuButton(
-                destination = destination,
-                preferences = preferences,
-                onSortOrderChange = onSortOrderChange,
-                onAllPackagesFilterChange = onAllPackagesFilterChange,
-                onToggleIncludeHiddenInAllPackages = onToggleIncludeHiddenInAllPackages,
-                onToggleShowSystemInHome = onToggleShowSystemInHome,
-                onRefreshCatalog = onRefreshCatalog,
-            )
+            if (isEditing) {
+                // 编辑模式下收起布局切换与「更多」入口，只保留退出编辑的明确出口
+                Button(
+                    onClick = onExitEditing,
+                    size = ButtonDefaults.Small,
+                ) {
+                    Text(stringResource(R.string.action_done))
+                }
+            } else {
+                LayoutModeSegments(
+                    layoutMode = preferences.layoutMode,
+                    onSelect = onLayoutModeChange,
+                )
+                MoreMenuButton(
+                    destination = destination,
+                    preferences = preferences,
+                    onSortOrderChange = onSortOrderChange,
+                    onAllPackagesFilterChange = onAllPackagesFilterChange,
+                    onToggleIncludeHiddenInAllPackages = onToggleIncludeHiddenInAllPackages,
+                    onToggleShowSystemInHome = onToggleShowSystemInHome,
+                    onRefreshCatalog = onRefreshCatalog,
+                )
+            }
         },
     )
 }

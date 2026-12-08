@@ -7,22 +7,29 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elbadaernu.vr.backdesk.R
@@ -40,6 +47,8 @@ import com.elbadaernu.vr.backdesk.core.model.ServiceStartResult
 import com.elbadaernu.vr.backdesk.domain.model.LauncherCategorySummary
 import com.elbadaernu.vr.backdesk.platform.LauncherContainer
 import com.elbadaernu.vr.backdesk.ui.launcher.components.AppComponentsSheet
+import com.elbadaernu.vr.backdesk.ui.launcher.components.AppEditAnimatedVisibility
+import com.elbadaernu.vr.backdesk.ui.launcher.components.AppEditSelectionBar
 import com.elbadaernu.vr.backdesk.ui.launcher.components.AppGrid
 import com.elbadaernu.vr.backdesk.ui.launcher.components.AppList
 import com.elbadaernu.vr.backdesk.ui.launcher.components.AssignCategoriesSheet
@@ -149,6 +158,8 @@ private fun resolveNoticeMessage(
 ): String = when (notice) {
     is UiNotice.AppHidden ->
         context.getString(R.string.notice_app_hidden, notice.displayLabel)
+    is UiNotice.AppsHidden ->
+        context.getString(R.string.notice_apps_hidden, notice.count)
     is UiNotice.LaunchFailed -> when (notice.result) {
         LaunchResult.NotLaunchable ->
             context.getString(R.string.notice_launch_not_launchable, notice.displayLabel)
@@ -207,6 +218,22 @@ private fun LauncherMainWorkspace(
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
 
+    // 编辑模式为纯界面态：进入长按触发，退出时清空多选，避免选择集与可见列表不一致
+    var isEditing by remember { mutableStateOf(false) }
+    var selectedPackageNames by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    fun exitEditMode() {
+        isEditing = false
+        selectedPackageNames = emptySet()
+    }
+
+    LaunchedEffect(selectedDestination, preferences.layoutMode, isSettingsOpen) {
+        if (isEditing) {
+            isEditing = false
+            selectedPackageNames = emptySet()
+        }
+    }
+
     // 切换导航目的地时复位列表顶部，避免停留在前一视图的滚动偏移位置
     LaunchedEffect(selectedDestination) {
         if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
@@ -235,6 +262,42 @@ private fun LauncherMainWorkspace(
     }
     val onAppInfo = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.OpenAppInfo(item.installed.packageName)) } }
     val onUninstall = remember(onEvent) { { item: ResolvedAppItem -> onEvent(Event.RequestUninstall(item.installed.packageName)) } }
+
+    val onEnterEditMode: () -> Unit = {
+        // 编辑模式内再次长按不应重置已有多选
+        if (!isEditing) {
+            isEditing = true
+            selectedPackageNames = emptySet()
+        }
+    }
+    val onToggleSelection: (ResolvedAppItem) -> Unit = { item ->
+        val packageName = item.installed.packageName
+        selectedPackageNames = if (packageName in selectedPackageNames) {
+            selectedPackageNames - packageName
+        } else {
+            selectedPackageNames + packageName
+        }
+    }
+    val selectedApps = visibleApps.filter { it.installed.packageName in selectedPackageNames }
+    val selectionBarVisible = isEditing && selectedApps.isNotEmpty()
+    // 隐藏入口仅在存在可隐藏应用且当前不处于「已隐藏应用」视图时提供
+    val canHideSelected = selectedDestination != NavDestination.Hidden && selectedApps.any { !it.isHidden }
+    val onHideSelectedApps: () -> Unit = {
+        val targets = selectedApps.filter { !it.isHidden }
+            .map { it.installed.packageName }
+            .toSet()
+        if (targets.isNotEmpty()) {
+            onEvent(Event.HideApps(targets))
+        }
+        selectedPackageNames = emptySet()
+    }
+    val onMoveSelectedToCategory: (String) -> Unit = { categoryId ->
+        val targets = selectedApps.map { it.installed.packageName }.toSet()
+        if (targets.isNotEmpty()) {
+            onEvent(Event.MoveAppsToCategory(targets, categoryId))
+        }
+        selectedPackageNames = emptySet()
+    }
 
     Row(modifier = Modifier.fillMaxSize()) {
         LauncherSidebar(
@@ -304,6 +367,8 @@ private fun LauncherMainWorkspace(
                         destination = selectedDestination,
                         searchQuery = searchQuery,
                         preferences = preferences,
+                        isEditing = isEditing,
+                        onExitEditing = { exitEditMode() },
                         onSearchQueryChange = { onEvent(Event.UpdateSearchQuery(it)) },
                         onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
                         onSortOrderChange = { onEvent(Event.SetSortOrder(it)) },
@@ -320,80 +385,121 @@ private fun LauncherMainWorkspace(
                         else -> ContentBodyState.LIST
                     }
 
-                    AnimatedContent(
-                        targetState = bodyState,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxSize(),
-                        transitionSpec = {
-                            if (reducedMotion) {
-                                fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)) togetherWith
-                                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
-                            } else {
-                                (fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
-                                    scaleIn(
-                                        initialScale = 0.985f,
-                                        animationSpec = tween(
-                                            BackDeskMotion.DURATION_SHORT_2,
-                                            easing = BackDeskMotion.DecelerateEasing,
-                                        ),
-                                    )) togetherWith
-                                    fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing))
-                            }
-                        },
-                        label = "content_body_transition",
-                    ) { target ->
-                        when (target) {
-                            ContentBodyState.LOADING -> {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator()
+                            .fillMaxSize()
+                            // 编辑模式下点击内容区空白处退出；用 pointerInput 只吞点击、不产生多余无障碍节点
+                            .pointerInput(isEditing) {
+                                if (!isEditing) return@pointerInput
+                                detectTapGestures { exitEditMode() }
+                            },
+                    ) {
+                        AnimatedContent(
+                            targetState = bodyState,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                if (reducedMotion) {
+                                    fadeIn(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing)) togetherWith
+                                        fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.StandardEasing))
+                                } else {
+                                    (fadeIn(tween(BackDeskMotion.DURATION_SHORT_2, easing = BackDeskMotion.DecelerateEasing)) +
+                                        scaleIn(
+                                            initialScale = 0.985f,
+                                            animationSpec = tween(
+                                                BackDeskMotion.DURATION_SHORT_2,
+                                                easing = BackDeskMotion.DecelerateEasing,
+                                            ),
+                                        )) togetherWith
+                                        fadeOut(tween(BackDeskMotion.DURATION_SHORT_1, easing = BackDeskMotion.AccelerateEasing))
+                                }
+                            },
+                            label = "content_body_transition",
+                        ) { target ->
+                            when (target) {
+                                ContentBodyState.LOADING -> {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+                                ContentBodyState.EMPTY -> {
+                                    EmptyStateView(
+                                        destination = selectedDestination,
+                                        searchQuery = searchQuery,
+                                        onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
+                                    )
+                                }
+                                ContentBodyState.GRID -> {
+                                    AppGrid(
+                                        apps = visibleApps,
+                                        showBadgeMeta = selectedDestination == NavDestination.AllPackages,
+                                        showPackageNames = preferences.showPackageNames,
+                                        isEditing = isEditing,
+                                        selectedPackageNames = selectedPackageNames,
+                                        loadIconBitmap = loadIconBitmap,
+                                        getCachedIconBitmap = getCachedIconBitmap,
+                                        onAppClick = onAppClick,
+                                        onEnterEditMode = onEnterEditMode,
+                                        onToggleSelection = onToggleSelection,
+                                        onInspectComponents = onInspectComponents,
+                                        onTogglePin = onTogglePin,
+                                        onAssignCategories = onAssignCategories,
+                                        onCustomize = onCustomize,
+                                        onToggleHidden = onToggleHidden,
+                                        onAppInfo = onAppInfo,
+                                        onUninstall = onUninstall,
+                                        gridState = gridState,
+                                        bottomInset = if (selectionBarVisible) 64.dp else 0.dp,
+                                    )
+                                }
+                                ContentBodyState.LIST -> {
+                                    AppList(
+                                        apps = visibleApps,
+                                        showHiddenQuickUnhide = selectedDestination == NavDestination.Hidden,
+                                        isEditing = isEditing,
+                                        selectedPackageNames = selectedPackageNames,
+                                        loadIconBitmap = loadIconBitmap,
+                                        getCachedIconBitmap = getCachedIconBitmap,
+                                        onAppClick = onAppClick,
+                                        onEnterEditMode = onEnterEditMode,
+                                        onToggleSelection = onToggleSelection,
+                                        onInspectComponents = onInspectComponents,
+                                        onTogglePin = onTogglePin,
+                                        onAssignCategories = onAssignCategories,
+                                        onCustomize = onCustomize,
+                                        onToggleHidden = onToggleHidden,
+                                        onAppInfo = onAppInfo,
+                                        onUninstall = onUninstall,
+                                        listState = listState,
+                                        bottomInset = if (selectionBarVisible) 64.dp else 0.dp,
+                                    )
                                 }
                             }
-                            ContentBodyState.EMPTY -> {
-                                EmptyStateView(
-                                    destination = selectedDestination,
-                                    searchQuery = searchQuery,
-                                    onClearSearch = { onEvent(Event.UpdateSearchQuery("")) },
-                                )
-                            }
-                            ContentBodyState.GRID -> {
-                                AppGrid(
-                                    apps = visibleApps,
-                                    showBadgeMeta = selectedDestination == NavDestination.AllPackages,
-                                    showPackageNames = preferences.showPackageNames,
-                                    loadIconBitmap = loadIconBitmap,
-                                    getCachedIconBitmap = getCachedIconBitmap,
-                                    onAppClick = onAppClick,
-                                    onInspectComponents = onInspectComponents,
-                                    onTogglePin = onTogglePin,
-                                    onAssignCategories = onAssignCategories,
-                                    onCustomize = onCustomize,
-                                    onToggleHidden = onToggleHidden,
-                                    onAppInfo = onAppInfo,
-                                    onUninstall = onUninstall,
-                                    gridState = gridState,
-                                )
-                            }
-                            ContentBodyState.LIST -> {
-                                AppList(
-                                    apps = visibleApps,
-                                    showHiddenQuickUnhide = selectedDestination == NavDestination.Hidden,
-                                    loadIconBitmap = loadIconBitmap,
-                                    getCachedIconBitmap = getCachedIconBitmap,
-                                    onAppClick = onAppClick,
-                                    onInspectComponents = onInspectComponents,
-                                    onTogglePin = onTogglePin,
-                                    onAssignCategories = onAssignCategories,
-                                    onCustomize = onCustomize,
-                                    onToggleHidden = onToggleHidden,
-                                    onAppInfo = onAppInfo,
-                                    onUninstall = onUninstall,
-                                    listState = listState,
-                                )
-                            }
+                        }
+
+                        AppEditAnimatedVisibility(
+                            visible = selectionBarVisible,
+                            enter = if (reducedMotion) {
+                                fadeIn(tween(BackDeskMotion.DURATION_SHORT_1))
+                            } else {
+                                fadeIn(tween(BackDeskMotion.DURATION_SHORT_2)) +
+                                    slideInVertically(animationSpec = BackDeskMotion.springSteady()) { it / 3 }
+                            },
+                            exit = fadeOut(tween(BackDeskMotion.DURATION_SHORT_1)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 16.dp),
+                        ) {
+                            AppEditSelectionBar(
+                                selectedCount = selectedApps.size,
+                                categories = categories,
+                                canHide = canHideSelected,
+                                onMoveToCategory = onMoveSelectedToCategory,
+                                onHide = onHideSelectedApps,
+                            )
                         }
                     }
                 }

@@ -341,6 +341,68 @@ class LauncherViewModelTest {
     }
 
     @Test
+    fun `bulk hide selected apps emits one summary notice`() = runTest {
+        val (vm, repo, _) = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(Event.HideApps(setOf(appBrowser.packageName, appVrTool.packageName)))
+        advanceUntilIdle()
+
+        val overrides = repo.customizationState.value.overrides
+        assertTrue(overrides[appBrowser.packageName]?.isHidden == true)
+        assertTrue(overrides[appVrTool.packageName]?.isHidden == true)
+        assertEquals(UiNotice.AppsHidden(2), vm.uiState.value.pendingNotice)
+        assertFalse(vm.uiState.value.visibleApps.any { it.installed.packageName == appBrowser.packageName })
+    }
+
+    @Test
+    fun `bulk move to category preserves existing memberships`() = runTest {
+        val (vm, repo, _) = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(Event.OpenCreateCategory)
+        vm.onEvent(Event.UpdateCategoryNameInput("Existing"))
+        vm.onEvent(Event.SubmitCategoryEditor)
+        advanceUntilIdle()
+        val existingCategory = vm.uiState.value.categories.single().category
+
+        // 先让浏览器应用归属已有分类，用于验证批量移动不会覆盖原有分类
+        val browserItem = vm.uiState.value.visibleApps.first { it.installed.packageName == appBrowser.packageName }
+        vm.onEvent(Event.OpenAssignCategories(browserItem))
+        vm.onEvent(Event.ToggleCategoryAssignment(existingCategory.id))
+        vm.onEvent(Event.SaveCategoryAssignments)
+        advanceUntilIdle()
+
+        vm.onEvent(Event.OpenCreateCategory)
+        vm.onEvent(Event.UpdateCategoryNameInput("Target"))
+        vm.onEvent(Event.SubmitCategoryEditor)
+        advanceUntilIdle()
+        val targetCategory = vm.uiState.value.categories.first { it.category.name == "Target" }.category
+
+        vm.onEvent(
+            Event.MoveAppsToCategory(
+                packageNames = setOf(appBrowser.packageName, appVrTool.packageName),
+                categoryId = targetCategory.id,
+            )
+        )
+        advanceUntilIdle()
+
+        val overrides = repo.customizationState.value.overrides
+        assertEquals(
+            setOf(existingCategory.id, targetCategory.id),
+            overrides[appBrowser.packageName]?.categoryIds,
+        )
+        assertEquals(setOf(targetCategory.id), overrides[appVrTool.packageName]?.categoryIds)
+
+        vm.onEvent(Event.SelectDestination(NavDestination.Category(targetCategory.id)))
+        advanceUntilIdle()
+        assertEquals(
+            setOf(appBrowser.packageName, appVrTool.packageName),
+            vm.uiState.value.visibleApps.map { it.installed.packageName }.toSet(),
+        )
+    }
+
+    @Test
     fun `language switch and layout preference update state`() = runTest {
         val locale = FakeLocaleController()
         val vm = LauncherViewModel(

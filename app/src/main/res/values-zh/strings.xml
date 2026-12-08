@@ -87,6 +87,14 @@
     <string name="action_app_info">应用信息</string>
     <string name="action_uninstall">卸载</string>
 
+    <!-- 编辑模式批量操作 -->
+    <string name="action_done">完成</string>
+    <string name="edit_selected_count">已选择 %1$d 项</string>
+    <string name="edit_move_to_group">移动到分组</string>
+    <string name="edit_hide_selected">隐藏</string>
+    <string name="edit_no_groups">暂无分组</string>
+    <string name="notice_apps_hidden">已隐藏 %1$d 个应用</string>
+
     <!-- 空状态 -->
     <string name="empty_search_title">未找到匹配项</string>
     <string name="empty_search_body">请尝试其他应用名、包名关键词，或清空搜索条件。</string>
