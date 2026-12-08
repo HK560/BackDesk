@@ -251,10 +251,20 @@ private fun MoreMenuButton(
                         MenuItem(
                             title = { Text(stringResource(R.string.toggle_include_system_in_home)) },
                             leadingIcon = {
-                                Icon(painterResource(R.drawable.ic_system_app), null, Modifier.size(18.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_system_app),
+                                    contentDescription = null,
+                                    tint = PicoTheme.colorScheme.labelPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             },
                             trailingIcon = if (preferences.showSystemAppsInAll) {
-                                { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }
+                                { Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                tint = PicoTheme.colorScheme.labelPrimary,
+                                modifier = Modifier.size(18.dp),
+                            ) }
                             } else {
                                 null
                             },
@@ -289,10 +299,20 @@ private fun MoreMenuButton(
                         MenuItem(
                             title = { Text(stringResource(R.string.toggle_include_hidden_all_packages)) },
                             leadingIcon = {
-                                Icon(painterResource(R.drawable.ic_eye_off), null, Modifier.size(18.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_eye_off),
+                                    contentDescription = null,
+                                    tint = PicoTheme.colorScheme.labelPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             },
                             trailingIcon = if (preferences.includeHiddenInAllPackages) {
-                                { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }
+                                { Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                tint = PicoTheme.colorScheme.labelPrimary,
+                                modifier = Modifier.size(18.dp),
+                            ) }
                             } else {
                                 null
                             },
@@ -307,7 +327,12 @@ private fun MoreMenuButton(
                     MenuItem(
                         title = { Text(stringResource(R.string.action_refresh_catalog)) },
                         leadingIcon = {
-                            Icon(painterResource(R.drawable.ic_refresh), null, Modifier.size(18.dp))
+                            Icon(
+                                painter = painterResource(R.drawable.ic_refresh),
+                                contentDescription = null,
+                                tint = PicoTheme.colorScheme.labelPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
                         },
                         onClick = {
                             onRefreshCatalog()
@@ -343,10 +368,20 @@ private fun MoreSubMenuRow(
             )
         },
         leadingIcon = {
-            Icon(painterResource(leadingIconRes), null, Modifier.size(18.dp))
+            Icon(
+                painter = painterResource(leadingIconRes),
+                contentDescription = null,
+                tint = PicoTheme.colorScheme.labelPrimary,
+                modifier = Modifier.size(18.dp),
+            )
         },
         trailingIcon = {
-            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp))
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = PicoTheme.colorScheme.labelSecondary,
+                modifier = Modifier.size(18.dp),
+            )
         },
         onClick = onToggle,
         subMenu = {
@@ -374,7 +409,12 @@ private fun CheckableMenuItem(
     MenuItem(
         title = { Text(label) },
         trailingIcon = if (selected) {
-            { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }
+            { Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = PicoTheme.colorScheme.labelPrimary,
+                modifier = Modifier.size(18.dp),
+            ) }
         } else {
             null
         },

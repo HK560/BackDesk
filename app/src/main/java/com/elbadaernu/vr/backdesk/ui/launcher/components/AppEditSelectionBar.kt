@@ -108,6 +108,7 @@ fun AppEditSelectionBar(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_folder),
                                         contentDescription = null,
+                                        tint = PicoTheme.colorScheme.labelPrimary,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },

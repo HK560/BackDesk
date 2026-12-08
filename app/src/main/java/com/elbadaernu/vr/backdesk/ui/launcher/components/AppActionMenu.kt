@@ -1,5 +1,6 @@
 package com.elbadaernu.vr.backdesk.ui.launcher.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,6 +13,7 @@ import com.elbadaernu.vr.backdesk.core.launcher.AndroidAppLauncherController
 import com.elbadaernu.vr.backdesk.core.model.AppLaunchKind
 import com.elbadaernu.vr.backdesk.ui.theme.AppPopupTheme
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.menu.Menu
 import com.pico.spatial.ui.design.menu.MenuItem
@@ -78,7 +80,7 @@ fun AppActionMenu(
             if (item.isEffectiveLaunchable) {
                 MenuItem(
                     title = { Text(stringResource(R.string.action_open)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_media), null, Modifier.size(18.dp)) },
+                    leadingIcon = { MenuLeadingIcon(R.drawable.ic_media) },
                     onClick = {
                         onDismiss()
                         onOpen()
@@ -87,7 +89,7 @@ fun AppActionMenu(
             }
             MenuItem(
                 title = { Text(stringResource(R.string.action_components)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_components), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_components) },
                 onClick = {
                     onDismiss()
                     onInspectComponents()
@@ -97,7 +99,7 @@ fun AppActionMenu(
                 title = {
                     Text(stringResource(if (item.isPinned) R.string.action_unpin else R.string.action_pin))
                 },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_pin), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_pin) },
                 onClick = {
                     onDismiss()
                     onTogglePin()
@@ -105,7 +107,7 @@ fun AppActionMenu(
             )
             MenuItem(
                 title = { Text(stringResource(R.string.action_categories)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_folder) },
                 onClick = {
                     onDismiss()
                     onAssignCategories()
@@ -113,7 +115,7 @@ fun AppActionMenu(
             )
             MenuItem(
                 title = { Text(stringResource(R.string.action_customize)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_edit) },
                 onClick = {
                     onDismiss()
                     onCustomize()
@@ -123,7 +125,7 @@ fun AppActionMenu(
                 title = {
                     Text(stringResource(if (item.isHidden) R.string.action_unhide else R.string.action_hide))
                 },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_eye_off), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_eye_off) },
                 onClick = {
                     onDismiss()
                     onToggleHidden()
@@ -131,7 +133,7 @@ fun AppActionMenu(
             )
             MenuItem(
                 title = { Text(stringResource(R.string.action_app_info)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp)) },
+                leadingIcon = { MenuLeadingIcon(R.drawable.ic_info) },
                 onClick = {
                     onDismiss()
                     onAppInfo()
@@ -140,7 +142,7 @@ fun AppActionMenu(
             if (canUninstall) {
                 MenuItem(
                     title = { Text(stringResource(R.string.action_uninstall)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp)) },
+                    leadingIcon = { MenuLeadingIcon(R.drawable.ic_delete) },
                     onClick = {
                         onDismiss()
                         onUninstall()
@@ -149,4 +151,20 @@ fun AppActionMenu(
             }
         }
     }
+}
+
+/**
+ * 菜单行前置图标。
+ *
+ * 菜单承载在系统白色材质上，但组合局部的内容色会沿用应用主题（深色模式为白色），
+ * 导致白色矢量图标在浅底上不可见；这里显式使用浮层主题的主文字色。
+ */
+@Composable
+private fun MenuLeadingIcon(@DrawableRes iconRes: Int) {
+    Icon(
+        painter = painterResource(iconRes),
+        contentDescription = null,
+        tint = PicoTheme.colorScheme.labelPrimary,
+        modifier = Modifier.size(18.dp),
+    )
 }
