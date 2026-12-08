@@ -7,6 +7,7 @@ import com.elbadaernu.vr.backdesk.core.customization.model.AppSortOrder
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherPreferences
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherStateSnapshot
 import com.elbadaernu.vr.backdesk.core.customization.model.LayoutMode
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.ThemeMode
 import com.elbadaernu.vr.backdesk.core.customization.repository.FileCustomizationStorage
 import com.elbadaernu.vr.backdesk.core.customization.repository.LauncherStateJsonCodec
@@ -59,6 +60,7 @@ class LauncherStateJsonCodecTest {
                 showPackageNames = true,
                 themeMode = ThemeMode.DARK,
                 showAdvancedSection = false,
+                visibleLibraryNavItems = setOf(LibraryNavItem.ALL, LibraryNavItem.PINNED),
             ),
         )
 
@@ -103,5 +105,23 @@ class LauncherStateJsonCodecTest {
         val restored = LauncherStateJsonCodec.decode(v1Json)
         assertEquals(LauncherStateSnapshot.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
         assertTrue(restored.preferences.showSystemAppsInAll)
+    }
+
+    @Test
+    fun `snapshot without sidebar visibility key shows every library entry`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 2,
+              "categories": [],
+              "overrides": [],
+              "preferences": {
+                "layoutMode": "GRID"
+              }
+            }
+        """.trimIndent()
+
+        val restored = LauncherStateJsonCodec.decode(legacyJson)
+
+        assertEquals(LibraryNavItem.DEFAULT_VISIBLE, restored.preferences.visibleLibraryNavItems)
     }
 }

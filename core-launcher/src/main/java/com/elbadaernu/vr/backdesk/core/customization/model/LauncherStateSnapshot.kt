@@ -12,6 +12,8 @@ data class LauncherPreferences(
     val themeMode: ThemeMode = ThemeMode.AUTO,
     // 默认展示「高级与开发者」分组，关闭后侧边栏只保留日常视图
     val showAdvancedSection: Boolean = true,
+    // 侧边栏「应用库」分组中可见的入口；至少保留一项，避免分组整体消失
+    val visibleLibraryNavItems: Set<LibraryNavItem> = LibraryNavItem.DEFAULT_VISIBLE,
 )
 
 data class LauncherStateSnapshot(

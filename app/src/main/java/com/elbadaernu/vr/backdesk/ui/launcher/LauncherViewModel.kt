@@ -8,6 +8,7 @@ import com.elbadaernu.vr.backdesk.core.customization.engine.LauncherQueryEngine
 import com.elbadaernu.vr.backdesk.core.customization.model.CategoryMutationError
 import com.elbadaernu.vr.backdesk.core.customization.model.CategoryMutationException
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherStateSnapshot
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.NavCounts
 import com.elbadaernu.vr.backdesk.core.customization.model.NavDestination
 import com.elbadaernu.vr.backdesk.core.customization.model.ResolvedAppItem
@@ -110,6 +111,7 @@ class LauncherViewModel(
             Event.ToggleShowPackageNames -> updatePrefs { it.copy(showPackageNames = !it.showPackageNames) }
             is Event.SetThemeMode -> updatePrefs { it.copy(themeMode = event.mode) }
             Event.ToggleShowAdvancedSection -> toggleShowAdvancedSection()
+            is Event.ToggleLibraryNavItem -> toggleLibraryNavItem(event.item)
             Event.OpenSettings -> _uiState.update { it.copy(isSettingsOpen = true) }
             Event.DismissSettings -> _uiState.update { it.copy(isSettingsOpen = false) }
             Event.RefreshCatalog -> viewModelScope.launch { refreshInstalledApps() }
@@ -320,13 +322,44 @@ class LauncherViewModel(
         if (destination is NavDestination.Category &&
             snapshot.categories.none { it.id == destination.categoryId }
         ) {
-            return NavDestination.All
+            return fallbackLibraryDestination(snapshot)
         }
         // 关闭「显示更多应用」后，高级分组不可见，禁止停留在其下的「全部安装包」视图
         if (destination == NavDestination.AllPackages && !snapshot.preferences.showAdvancedSection) {
-            return NavDestination.All
+            return fallbackLibraryDestination(snapshot)
+        }
+        // 入口被设置页隐藏时回退到首个可见入口，避免右侧停留在侧边栏没有高亮项的视图
+        val navItem = LibraryNavItem.fromDestination(destination)
+        if (navItem != null && navItem !in snapshot.preferences.visibleLibraryNavItems) {
+            return fallbackLibraryDestination(snapshot)
         }
         return destination
+    }
+
+    /** 首个可见的应用库入口；偏好异常为空集时兜底到「全部应用」。 */
+    private fun fallbackLibraryDestination(snapshot: LauncherStateSnapshot): NavDestination =
+        LibraryNavItem.entries
+            .firstOrNull { it in snapshot.preferences.visibleLibraryNavItems }
+            ?.destination
+            ?: NavDestination.All
+
+    /**
+     * 切换侧边栏「应用库」入口可见性。
+     *
+     * 禁止隐藏最后一项：应用库分组整体消失后用户无法再从侧边栏恢复入口；
+     * 当前选中的入口被隐藏时，由 [validateDestination] 自动回退。
+     */
+    private fun toggleLibraryNavItem(item: LibraryNavItem) {
+        // 在仓储的串行 transform 内计算，连续快速点击也不会基于过期快照覆盖彼此
+        updatePrefs { prefs ->
+            val next = if (item in prefs.visibleLibraryNavItems) {
+                prefs.visibleLibraryNavItems - item
+            } else {
+                prefs.visibleLibraryNavItems + item
+            }
+            // 最后一项不允许隐藏，否则应用库分组会整体消失且无法从侧边栏恢复
+            if (next.isEmpty()) prefs else prefs.copy(visibleLibraryNavItems = next)
+        }
     }
 
     private fun toggleShowAdvancedSection() {

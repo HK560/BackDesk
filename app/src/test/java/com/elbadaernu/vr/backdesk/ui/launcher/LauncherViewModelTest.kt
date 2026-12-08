@@ -3,6 +3,7 @@ package com.elbadaernu.vr.backdesk.ui.launcher
 import com.elbadaernu.vr.backdesk.core.customization.model.AllPackagesFilter
 import com.elbadaernu.vr.backdesk.core.customization.model.CategoryMutationError
 import com.elbadaernu.vr.backdesk.core.customization.model.LayoutMode
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.NavDestination
 import com.elbadaernu.vr.backdesk.core.customization.model.ThemeMode
 import com.elbadaernu.vr.backdesk.core.model.AppLaunchKind
@@ -448,6 +449,51 @@ class LauncherViewModelTest {
 
         vm.onEvent(Event.DismissSettings)
         assertFalse(vm.uiState.value.isSettingsOpen)
+    }
+
+    @Test
+    fun `hiding the active library entry falls back to the first visible entry`() = runTest {
+        val vm = LauncherViewModel(
+            repository = FakeLauncherAppRepository(initialApps = listOf(appBrowser)),
+            imagePickerBridge = FakeImagePickerBridge(),
+            localeController = FakeLocaleController(),
+        )
+        advanceUntilIdle()
+
+        vm.onEvent(Event.SelectDestination(NavDestination.User))
+        advanceUntilIdle()
+        assertEquals(NavDestination.User, vm.uiState.value.selectedDestination)
+
+        vm.onEvent(Event.ToggleLibraryNavItem(LibraryNavItem.USER))
+        advanceUntilIdle()
+        assertFalse(LibraryNavItem.USER in vm.uiState.value.preferences.visibleLibraryNavItems)
+        assertEquals(NavDestination.All, vm.uiState.value.selectedDestination)
+    }
+
+    @Test
+    fun `the last visible library entry cannot be hidden`() = runTest {
+        val vm = LauncherViewModel(
+            repository = FakeLauncherAppRepository(initialApps = listOf(appBrowser)),
+            imagePickerBridge = FakeImagePickerBridge(),
+            localeController = FakeLocaleController(),
+        )
+        advanceUntilIdle()
+
+        listOf(
+            LibraryNavItem.USER,
+            LibraryNavItem.SYSTEM,
+            LibraryNavItem.PINNED,
+            LibraryNavItem.RECENT,
+        ).forEach { item ->
+            vm.onEvent(Event.ToggleLibraryNavItem(item))
+            advanceUntilIdle()
+        }
+        assertEquals(setOf(LibraryNavItem.ALL), vm.uiState.value.preferences.visibleLibraryNavItems)
+
+        vm.onEvent(Event.ToggleLibraryNavItem(LibraryNavItem.ALL))
+        advanceUntilIdle()
+        assertEquals(setOf(LibraryNavItem.ALL), vm.uiState.value.preferences.visibleLibraryNavItems)
+        assertEquals(NavDestination.All, vm.uiState.value.selectedDestination)
     }
 
     @Test

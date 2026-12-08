@@ -46,6 +46,7 @@
     <string name="settings_page_subtitle">启动器的进阶选项</string>
     <string name="action_back">返回</string>
     <string name="settings_section_library">应用库</string>
+    <string name="settings_section_sidebar">侧边栏</string>
     <string name="settings_section_view">视图</string>
     <string name="settings_section_appearance">界面样式</string>
     <string name="settings_section_developer">开发者</string>
@@ -53,6 +54,9 @@
     <string name="settings_show_system_apps_hint">在「全部应用」中把系统应用与用户应用一起展示。</string>
     <string name="settings_show_more_apps">显示更多应用</string>
     <string name="settings_show_more_apps_hint">在侧边栏显示「高级与开发者」分组（全部安装包）。</string>
+    <string name="settings_sidebar_visibility_hint">选择侧边栏中要显示的应用库入口；至少保留一项。</string>
+    <string name="settings_sidebar_entries">侧边栏入口</string>
+    <string name="settings_sidebar_entries_summary">%1$d / %2$d</string>
     <string name="settings_show_package_names">显示应用包名</string>
     <string name="settings_show_package_names_hint">在网格卡片上附加包名；列表视图始终显示包名。</string>
     <string name="settings_theme_mode">主题样式</string>
@@ -61,9 +65,9 @@
     <string name="theme_dark">深色</string>
     <string name="settings_layout_mode">布局方式</string>
     <string name="settings_include_hidden_hint">在「全部安装包」中保留已隐藏的包。</string>
-    <string name="settings_catalog_stats_title">应用目录</string>
-    <string name="settings_catalog_stats">%1$d 个包 · %2$d 已隐藏</string>
     <string name="settings_version">版本</string>
+    <string name="settings_github_repo">GitHub 仓库</string>
+    <string name="settings_author">作者</string>
 
     <!-- 应用徽标与状态标签 -->
     <string name="tag_system">系统</string>

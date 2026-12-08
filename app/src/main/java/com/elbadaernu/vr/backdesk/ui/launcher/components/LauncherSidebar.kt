@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elbadaernu.vr.backdesk.R
 import com.elbadaernu.vr.backdesk.core.customization.model.AppCategory
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.NavCounts
 import com.elbadaernu.vr.backdesk.core.customization.model.NavDestination
 import com.elbadaernu.vr.backdesk.domain.model.LauncherCategorySummary
@@ -78,6 +79,7 @@ fun LauncherSidebar(
     navCounts: NavCounts,
     categories: List<LauncherCategorySummary>,
     showAdvancedSection: Boolean,
+    visibleNavItems: Set<LibraryNavItem>,
     onSelectDestination: (NavDestination) -> Unit,
     onOpenHiddenApps: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -143,41 +145,17 @@ fun LauncherSidebar(
                 titlePadding = PaddingValues(start = 16.dp, top = 0.dp, end = 8.dp, bottom = 10.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_all_apps),
-                        iconRes = R.drawable.ic_apps,
-                        count = navCounts.all,
-                        selected = selectedDestination == NavDestination.All,
-                        onClick = { onSelectDestination(NavDestination.All) },
-                    )
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_user_apps),
-                        iconRes = R.drawable.ic_user_app,
-                        count = navCounts.user,
-                        selected = selectedDestination == NavDestination.User,
-                        onClick = { onSelectDestination(NavDestination.User) },
-                    )
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_system_apps),
-                        iconRes = R.drawable.ic_system_app,
-                        count = navCounts.system,
-                        selected = selectedDestination == NavDestination.System,
-                        onClick = { onSelectDestination(NavDestination.System) },
-                    )
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_pinned),
-                        iconRes = R.drawable.ic_pin,
-                        count = navCounts.pinned,
-                        selected = selectedDestination == NavDestination.Pinned,
-                        onClick = { onSelectDestination(NavDestination.Pinned) },
-                    )
-                    SidebarNavRow(
-                        label = stringResource(R.string.nav_recent),
-                        iconRes = R.drawable.ic_history,
-                        count = navCounts.recent,
-                        selected = selectedDestination == NavDestination.Recent,
-                        onClick = { onSelectDestination(NavDestination.Recent) },
-                    )
+                    // 按枚举声明顺序渲染，并跳过设置页中关闭的入口
+                    LibraryNavItem.entries.forEach { item ->
+                        if (item in visibleNavItems) {
+                            LibraryNavRow(
+                                item = item,
+                                navCounts = navCounts,
+                                selectedDestination = selectedDestination,
+                                onSelect = onSelectDestination,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -261,6 +239,57 @@ fun LauncherSidebar(
 
         SidebarSettingsButton(onOpenSettings = onOpenSettings)
     }
+}
+
+/**
+ * 「应用库」分组的单个导航行：标签、图标与计数由 [LibraryNavItem] 推导，
+ * 保证新增入口时只需扩展枚举，而不是在侧边栏复制整段 UI。
+ */
+@Composable
+private fun LibraryNavRow(
+    item: LibraryNavItem,
+    navCounts: NavCounts,
+    selectedDestination: NavDestination?,
+    onSelect: (NavDestination) -> Unit,
+) {
+    val labelRes: Int
+    val iconRes: Int
+    val count: Int
+    when (item) {
+        LibraryNavItem.ALL -> {
+            labelRes = R.string.nav_all_apps
+            iconRes = R.drawable.ic_apps
+            count = navCounts.all
+        }
+        LibraryNavItem.USER -> {
+            labelRes = R.string.nav_user_apps
+            iconRes = R.drawable.ic_user_app
+            count = navCounts.user
+        }
+        LibraryNavItem.SYSTEM -> {
+            labelRes = R.string.nav_system_apps
+            iconRes = R.drawable.ic_system_app
+            count = navCounts.system
+        }
+        LibraryNavItem.PINNED -> {
+            labelRes = R.string.nav_pinned
+            iconRes = R.drawable.ic_pin
+            count = navCounts.pinned
+        }
+        LibraryNavItem.RECENT -> {
+            labelRes = R.string.nav_recent
+            iconRes = R.drawable.ic_history
+            count = navCounts.recent
+        }
+    }
+
+    SidebarNavRow(
+        label = stringResource(labelRes),
+        iconRes = iconRes,
+        count = count,
+        selected = selectedDestination == item.destination,
+        onClick = { onSelect(item.destination) },
+    )
 }
 
 /**
@@ -393,7 +422,12 @@ private fun CategoryNavRow(
                                 MenuItem(
                                     title = { Text(stringResource(R.string.action_rename)) },
                                     leadingIcon = {
-                                        Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp))
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_edit),
+                                            contentDescription = null,
+                                            tint = PicoTheme.colorScheme.labelPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     },
                                     onClick = {
                                         menuOpen = false
@@ -403,7 +437,12 @@ private fun CategoryNavRow(
                                 MenuItem(
                                     title = { Text(stringResource(R.string.action_delete)) },
                                     leadingIcon = {
-                                        Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_delete),
+                                            contentDescription = null,
+                                            tint = PicoTheme.colorScheme.labelPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     },
                                     onClick = {
                                         menuOpen = false

@@ -7,6 +7,7 @@ import com.elbadaernu.vr.backdesk.core.customization.model.AppSortOrder
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherPreferences
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherStateSnapshot
 import com.elbadaernu.vr.backdesk.core.customization.model.LayoutMode
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.ThemeMode
 import com.elbadaernu.vr.backdesk.core.model.IconSource
 import org.json.JSONArray
@@ -174,6 +175,10 @@ object LauncherStateJsonCodec {
             put("showPackageNames", prefs.showPackageNames)
             put("themeMode", prefs.themeMode.name)
             put("showAdvancedSection", prefs.showAdvancedSection)
+            put(
+                "visibleLibraryNavItems",
+                JSONArray(prefs.visibleLibraryNavItems.map { it.name }),
+            )
         }
 
     private fun decodePreferences(obj: JSONObject?): LauncherPreferences {
@@ -187,7 +192,25 @@ object LauncherStateJsonCodec {
             showPackageNames = obj.optBoolean("showPackageNames", false),
             themeMode = parseEnum(obj.optString("themeMode"), ThemeMode.AUTO),
             showAdvancedSection = obj.optBoolean("showAdvancedSection", true),
+            visibleLibraryNavItems = decodeVisibleLibraryNavItems(
+                obj.optJSONArray("visibleLibraryNavItems"),
+            ),
         )
+    }
+
+    /**
+     * 旧版本快照没有该字段，统一回落到“全部可见”；
+     * 若数组为空或全部无法识别，同样回落到默认值，保证侧边栏至少保留一个入口。
+     */
+    private fun decodeVisibleLibraryNavItems(array: JSONArray?): Set<LibraryNavItem> {
+        if (array == null) return LibraryNavItem.DEFAULT_VISIBLE
+        val result = LinkedHashSet<LibraryNavItem>()
+        for (i in 0 until array.length()) {
+            val name = array.optString(i).trim()
+            val item = LibraryNavItem.entries.firstOrNull { it.name == name } ?: continue
+            result.add(item)
+        }
+        return if (result.isEmpty()) LibraryNavItem.DEFAULT_VISIBLE else result
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(raw: String, fallback: T): T =

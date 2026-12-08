@@ -305,6 +305,7 @@ private fun LauncherMainWorkspace(
             navCounts = navCounts,
             categories = categories,
             showAdvancedSection = preferences.showAdvancedSection,
+            visibleNavItems = preferences.visibleLibraryNavItems,
             onSelectDestination = { onEvent(Event.SelectDestination(it)) },
             onOpenHiddenApps = { onEvent(Event.SelectDestination(NavDestination.Hidden)) },
             onOpenSettings = { onEvent(Event.OpenSettings) },
@@ -347,13 +348,12 @@ private fun LauncherMainWorkspace(
             if (settingsOpen) {
                 LauncherSettingsPage(
                     preferences = preferences,
-                    packageCount = navCounts.allPackages,
-                    hiddenPackageCount = navCounts.hidden,
                     currentLanguageTag = currentLanguageTag,
                     onToggleShowSystemAppsInAll = { onEvent(Event.ToggleShowSystemInAll) },
                     onToggleShowPackageNames = { onEvent(Event.ToggleShowPackageNames) },
                     onToggleIncludeHiddenInAllPackages = { onEvent(Event.ToggleIncludeHiddenInAllPackages) },
                     onToggleShowAdvancedSection = { onEvent(Event.ToggleShowAdvancedSection) },
+                    onToggleLibraryNavItem = { onEvent(Event.ToggleLibraryNavItem(it)) },
                     onLayoutModeChange = { onEvent(Event.SetLayoutMode(it)) },
                     onThemeModeChange = { onEvent(Event.SetThemeMode(it)) },
                     onLanguageSelected = { onEvent(Event.SetLanguage(it)) },

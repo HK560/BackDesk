@@ -6,6 +6,7 @@ import com.elbadaernu.vr.backdesk.core.customization.model.AppSortOrder
 import com.elbadaernu.vr.backdesk.core.customization.model.CategoryMutationError
 import com.elbadaernu.vr.backdesk.core.customization.model.LauncherPreferences
 import com.elbadaernu.vr.backdesk.core.customization.model.LayoutMode
+import com.elbadaernu.vr.backdesk.core.customization.model.LibraryNavItem
 import com.elbadaernu.vr.backdesk.core.customization.model.NavCounts
 import com.elbadaernu.vr.backdesk.core.customization.model.NavDestination
 import com.elbadaernu.vr.backdesk.core.customization.model.ResolvedAppItem
@@ -105,6 +106,7 @@ sealed interface Event {
     data object ToggleShowPackageNames : Event
     data class SetThemeMode(val mode: ThemeMode) : Event
     data object ToggleShowAdvancedSection : Event
+    data class ToggleLibraryNavItem(val item: LibraryNavItem) : Event
     data object OpenSettings : Event
     data object DismissSettings : Event
     data object RefreshCatalog : Event
