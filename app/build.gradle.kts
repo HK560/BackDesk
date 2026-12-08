@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -18,10 +20,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
-    val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
-    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() }
-    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    // 签名信息读取优先级：环境变量（CI 注入）> 本地 keystore.properties（已被 .gitignore 排除）
+    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    val keystoreProperties = Properties().apply {
+        if (keystorePropertiesFile.isFile) {
+            keystorePropertiesFile.inputStream().use { load(it) }
+        }
+    }
+    val signingValue: (String, String) -> String? = { envKey, propertyKey ->
+        System.getenv(envKey)?.takeIf { it.isNotBlank() }
+            ?: keystoreProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }
+    }
+
+    val releaseStorePath = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+    val releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+    val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+    val releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
     val releaseKeystoreFile = releaseStorePath?.let { rootProject.file(it) }?.takeIf { it.isFile }
     val hasReleaseSigning =
         releaseKeystoreFile != null &&
